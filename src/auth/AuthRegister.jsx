@@ -10,9 +10,12 @@ import AuthLayout, {
   AlertIcon,
 } from './AuthLayout'
 
+const clean = (value) => value.trim().replace(/\s+/g, ' ')
+
 function AuthRegister({ onBack, onRegistered }) {
   const [role, setRole] = useState('Student')
-  const [fullname, setFullname] = useState('')
+  const [firstname, setFirstname] = useState('')
+  const [lastname, setLastname] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [program, setProgram] = useState('')
@@ -27,7 +30,7 @@ function AuthRegister({ onBack, onRegistered }) {
   const isStudent = role === 'Student'
 
   const validate = () => {
-    if (!fullname.trim() || !username.trim() || !email.trim()) return 'Please fill in all fields.'
+    if (!clean(firstname) || !clean(lastname) || !username.trim() || !email.trim()) return 'Please fill in all fields.'
     if (isStudent && !program.trim()) return 'Enter your program.'
     if (isStudent && !(Number(yearlevel) >= 1 && Number(yearlevel) <= 6)) return 'Year level must be from 1 to 6.'
     if (!isStudent && !department.trim()) return 'Enter your department.'
@@ -47,7 +50,7 @@ function AuthRegister({ onBack, onRegistered }) {
         username: username.trim(),
         password,
         role: role.toUpperCase(),
-        fullname: fullname.trim(),
+        fullname: `${clean(firstname)} ${clean(lastname)}`,
         email: email.trim(),
         program: isStudent ? program.trim() : null,
         yearlevel: isStudent ? Number(yearlevel) : null,
@@ -81,15 +84,26 @@ function AuthRegister({ onBack, onRegistered }) {
         <RoleToggle role={role} onChange={setRole} />
 
         <form onSubmit={handleSubmit}>
-          <AuthField
-            label="Full name"
-            icon={<UserIcon />}
-            type="text"
-            value={fullname}
-            placeholder="Enter your full name"
-            autoComplete="name"
-            onChange={setFullname}
-          />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0 12px' }}>
+            <AuthField
+              label="First name"
+              icon={<UserIcon />}
+              type="text"
+              value={firstname}
+              placeholder="e.g. Cyberg"
+              autoComplete="given-name"
+              onChange={setFirstname}
+            />
+            <AuthField
+              label="Last name"
+              icon={<UserIcon />}
+              type="text"
+              value={lastname}
+              placeholder="e.g. Monterroyo"
+              autoComplete="family-name"
+              onChange={setLastname}
+            />
+          </div>
           <AuthField
             label="Username"
             icon={<UserIcon />}

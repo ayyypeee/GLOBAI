@@ -22,31 +22,6 @@ const ICONS = {
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
     </>
   ),
-  table: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M3 9h18M3 15h18M9 3v18" />
-    </>
-  ),
-  calendar: (
-    <>
-      <rect x="3" y="4" width="18" height="18" rx="2" />
-      <path d="M16 2v4M8 2v4M3 10h18m-12 6 2 2 4-4" />
-    </>
-  ),
-  file: (
-    <>
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <path d="M14 2v6h6M9 13h6M9 17h4" />
-    </>
-  ),
-  message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
-  chart: (
-    <>
-      <path d="M3 3v18h18" />
-      <path d="m7 15 4-4 3 3 5-6" />
-    </>
-  ),
   bell: (
     <>
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -88,31 +63,16 @@ function Icon({ name, size = 18 }) {
 const NAV = [
   { key: 'dashboard', label: 'Dashboard', icon: 'grid' },
   { key: 'classes', label: 'Classes', icon: 'users' },
-  { key: 'gradebook', label: 'Gradebook', icon: 'table' },
-  { key: 'attendance', label: 'Attendance', icon: 'calendar' },
-  { key: 'quizzes', label: 'Quiz Manager', icon: 'file' },
-  { key: 'concerns', label: 'Grade Concerns', icon: 'message' },
-  { key: 'reports', label: 'Reports', icon: 'chart' },
 ]
 
-function ComingSoon({ title }) {
-  return (
-    <div className="tp-page">
-      <div className="tp-card tp-soon">
-        <div className="tp-soon-icon">
-          <Icon name="grid" size={26} />
-        </div>
-        <h2 className="tp-soon-title">{title}</h2>
-        <p className="tp-soon-text">This page is coming soon.</p>
-      </div>
-    </div>
-  )
-}
-
 function TeacherApp({ user, onLogout }) {
-  const [active, setActive] = usePersisted(`globai-teacher-tab-${user?.userid}`, 'dashboard')
+  const [saved, setActive] = usePersisted(`globai-teacher-tab-${user?.userid}`, 'dashboard')
+  const [openCode, setOpenCode] = usePersisted(`globai-teacher-class-${user?.userid}`, null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [search, setSearch] = useState('')
+
+  // only two pages exist now; anything else saved from an older version opens the dashboard
+  const active = saved === 'classes' ? 'classes' : 'dashboard'
 
   const fullName = user?.fullname || user?.username || 'Teacher'
   const initials = fullName
@@ -121,25 +81,35 @@ function TeacherApp({ user, onLogout }) {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('')
-  const current = NAV.find((n) => n.key === active)
 
+  // any button that is not the dashboard leads to the class list
   const go = (key) => {
-    setActive(key)
+    if (key === 'dashboard') {
+      setActive('dashboard')
+    } else {
+      setActive('classes')
+      setOpenCode(null)
+    }
     setMenuOpen(false)
   }
   const logout = () => {
     setActive('dashboard')
+    setOpenCode(null)
     onLogout()
   }
 
-  let page
-  if (active === 'dashboard') {
-    page = <Dashboard user={user} onNavigate={go} />
-  } else if (active === 'classes') {
-    page = <Classes user={user} search={search} />
-  } else {
-    page = <ComingSoon title={current ? current.label : 'Page'} />
-  }
+  const page =
+    active === 'dashboard' ? (
+      <Dashboard user={user} onNavigate={go} />
+    ) : (
+      <Classes
+        user={user}
+        search={search}
+        openCode={openCode}
+        onOpen={setOpenCode}
+        onClose={() => setOpenCode(null)}
+      />
+    )
 
   return (
     <div className="teacher-portal">
@@ -191,12 +161,7 @@ function TeacherApp({ user, onLogout }) {
           </div>
 
           <div className="tp-top-right">
-            <button
-              type="button"
-              className="tp-icon-btn"
-              aria-label="Grade concerns"
-              onClick={() => go('concerns')}
-            >
+            <button type="button" className="tp-icon-btn" aria-label="Classes" onClick={() => go('classes')}>
               <Icon name="bell" size={19} />
             </button>
 

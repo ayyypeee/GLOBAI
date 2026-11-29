@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { courses, enrollments } from '../../api'
 import { Modal, Confirm, Field, Alert, Empty, PlusIcon } from '../../shared/ui'
+import SubjectView from './SubjectView.jsx'
 
 const BLANK = { code: '', title: '', units: '' }
 
-function Classes({ user, search }) {
+function Classes({ user, search, openCode, onOpen, onClose }) {
   const [list, setList] = useState([])
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -38,6 +39,11 @@ function Classes({ user, search }) {
       cancelled = true
     }
   }, [user.userid, version])
+
+  // if the open subject was deleted or no longer exists, go back to the list
+  useEffect(() => {
+    if (!loading && openCode && !list.some((c) => c.coursecode === openCode)) onClose()
+  }, [loading, openCode, list, onClose])
 
   const set = (key) => (value) => setForm({ ...form, [key]: value })
 
@@ -95,13 +101,31 @@ function Classes({ user, search }) {
   )
   const rosterCourse = list.find((c) => c.coursecode === rosterCode)
   const roster = rows.filter((r) => r.course.coursecode === rosterCode)
+  const openCourse = list.find((c) => c.coursecode === openCode)
+
+  // a subject is open: show its own Gradebook, Attendance, Quiz Manager, Grade Concerns, and Reports
+  if (openCode && loading) {
+    return (
+      <div className="tp-page">
+        <div className="ui-card">
+          <div className="ui-loading">Loading class...</div>
+        </div>
+      </div>
+    )
+  }
+  if (openCourse) {
+    const students = rows
+      .filter((r) => r.course.coursecode === openCourse.coursecode)
+      .sort((a, b) => a.student.user.fullname.localeCompare(b.student.user.fullname))
+    return <SubjectView key={openCourse.coursecode} course={openCourse} roster={students} onBack={onClose} />
+  }
 
   return (
     <div className="tp-page">
       <div className="ui-head">
         <div>
           <h1>Classes</h1>
-          <p>Create a subject and share its code. Students who enter it join automatically.</p>
+          <p>Create a subject and share its code. Open a subject to manage its grades, attendance, and quizzes.</p>
         </div>
         <button type="button" className="ui-btn" onClick={() => setForm(BLANK)}>
           <PlusIcon />
@@ -139,7 +163,10 @@ function Classes({ user, search }) {
                   {c.units} {c.units === 1 ? 'unit' : 'units'} · {size} {size === 1 ? 'student' : 'students'}
                 </p>
                 <div className="ui-class-actions">
-                  <button type="button" className="ui-btn ui-btn-sm" onClick={() => setRosterCode(c.coursecode)}>
+                  <button type="button" className="ui-btn ui-btn-sm" onClick={() => onOpen(c.coursecode)}>
+                    Open
+                  </button>
+                  <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setRosterCode(c.coursecode)}>
                     Students
                   </button>
                   <button

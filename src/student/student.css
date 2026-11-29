@@ -243,6 +243,7 @@
 .sp-avatar {
   width: 40px;
   height: 40px;
+  flex: none;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -263,6 +264,108 @@
 .sp-profile-text span {
   font-size: 12px;
   color: var(--sp-muted);
+}
+
+/* ---------- PROFILE MENU (click the profile to log out) ---------- */
+.sp-profile-wrap {
+  position: relative;
+}
+
+.sp-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.sp-profile-btn:hover,
+.sp-profile-btn.open {
+  background: #eef4ff;
+  border-color: #d6e3fb;
+}
+.sp-profile-btn:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.45);
+  outline-offset: 2px;
+}
+.sp-profile-btn .sp-profile-text {
+  display: flex;
+}
+
+.sp-profile-chevron {
+  display: inline-flex;
+  color: var(--sp-muted);
+  transition: transform 0.2s;
+}
+.sp-profile-btn.open .sp-profile-chevron {
+  transform: rotate(180deg);
+}
+
+.sp-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  min-width: 240px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--sp-border);
+  border-radius: 16px;
+  box-shadow: 0 4px 8px rgba(16, 24, 40, 0.05), 0 20px 40px rgba(30, 58, 138, 0.16);
+  transform-origin: top right;
+  animation: sp-menu-pop 0.16s ease-out both;
+}
+
+.sp-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 10px 12px 12px;
+  border-bottom: 1px solid #eef1f6;
+}
+.sp-menu-head strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+.sp-menu-head span {
+  font-size: 12.5px;
+  color: var(--sp-muted);
+  overflow-wrap: anywhere;
+}
+
+.sp-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: #b91c1c;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.sp-menu-item:hover {
+  background: #fef2f2;
+}
+.sp-menu-item:focus-visible {
+  outline: 3px solid rgba(239, 68, 68, 0.35);
+  outline-offset: -2px;
+}
+
+@keyframes sp-menu-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* ---------- CONTENT ---------- */
@@ -803,7 +906,8 @@
     padding: 0 16px;
     gap: 12px;
   }
-  .sp-profile-text {
+  .sp-profile-text,
+  .sp-profile-btn .sp-profile-text {
     display: none;
   }
   .sp-content {

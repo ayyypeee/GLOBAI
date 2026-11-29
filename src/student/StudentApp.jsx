@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { enrollments } from '../api'
 import { usePersisted } from '../shared/usePersisted'
 import './student.css'
@@ -59,6 +59,7 @@ const ICONS = {
       <path d="m16 17 5-5-5-5M21 12H9" />
     </>
   ),
+  chevron: <path d="m6 9 6 6 6-6" />,
   search: (
     <>
       <circle cx="11" cy="11" r="8" />
@@ -113,8 +114,10 @@ function ComingSoon({ title }) {
 function StudentApp({ user, onLogout }) {
   const [active, setActive] = usePersisted(`globai-student-tab-${user?.userid}`, 'dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [stored, setCourse] = usePersisted(`globai-student-class-${user?.userid}`, null)
+  const profileRef = useRef(null)
 
   const course = stored && stored.coursecode ? stored : null
   const code = course?.coursecode
@@ -133,6 +136,23 @@ function StudentApp({ user, onLogout }) {
     }
   }, [code, user.userid, setCourse])
 
+  // close the profile menu when clicking outside of it or pressing Esc
+  useEffect(() => {
+    if (!profileOpen) return
+    const onPointer = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setProfileOpen(false)
+    }
+    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [profileOpen])
+
   const fullName = user?.fullname || user?.username || 'Student'
   const initials = fullName
     .split(' ')
@@ -144,6 +164,7 @@ function StudentApp({ user, onLogout }) {
   const current = NAV.find((n) => n.key === active)
 
   const go = (key) => {
+    setProfileOpen(false)
     if (key === 'classes') {
       setCourse(null)
       setActive('dashboard')
@@ -196,11 +217,6 @@ function StudentApp({ user, onLogout }) {
             </button>
           ))}
         </nav>
-
-        <button type="button" className="sp-nav-btn sp-logout" onClick={logout}>
-          <Icon name="logout" />
-          <span>Logout</span>
-        </button>
       </aside>
 
       <div className="sp-main">
@@ -230,12 +246,36 @@ function StudentApp({ user, onLogout }) {
               {unread > 0 && <span className="sp-bell-badge">{unread}</span>}
             </button>
 
-            <div className="sp-profile">
-              <span className="sp-avatar">{initials || 'S'}</span>
-              <div className="sp-profile-text">
-                <strong>{fullName}</strong>
-                <span>{course.title}</span>
-              </div>
+            <div className="sp-profile-wrap" ref={profileRef}>
+              <button
+                type="button"
+                className={profileOpen ? 'sp-profile-btn open' : 'sp-profile-btn'}
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                onClick={() => setProfileOpen(!profileOpen)}
+              >
+                <span className="sp-avatar">{initials || 'S'}</span>
+                <span className="sp-profile-text">
+                  <strong>{fullName}</strong>
+                  <span>{course.title}</span>
+                </span>
+                <span className="sp-profile-chevron">
+                  <Icon name="chevron" size={16} />
+                </span>
+              </button>
+
+              {profileOpen && (
+                <div className="sp-menu" role="menu">
+                  <div className="sp-menu-head">
+                    <strong>{fullName}</strong>
+                    <span>{user?.email || 'Student account'}</span>
+                  </div>
+                  <button type="button" role="menuitem" className="sp-menu-item" onClick={logout}>
+                    <Icon name="logout" size={16} />
+                    Logout
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
