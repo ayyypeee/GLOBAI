@@ -9,7 +9,7 @@ import Grades from './pages/Grades'
 import Attendance from './pages/Attendance'
 import Quizzes from './pages/Quizzes'
 import Concerns from './pages/Concerns'
-import Notifications from './pages/Notifications'
+import NotificationBell from './NotificationBell'
 import { BrandMark } from '../auth/AuthLayout'
 
 const ICONS = {
@@ -47,12 +47,6 @@ const ICONS = {
     </>
   ),
   message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
-  bell: (
-    <>
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-    </>
-  ),
   chart: (
     <>
       <path d="M3 3v18h18" />
@@ -99,7 +93,6 @@ const NAV = [
   { key: 'attendance', label: 'Attendance', icon: 'calendar' },
   { key: 'quizzes', label: 'Quizzes', icon: 'file' },
   { key: 'concerns', label: 'Grade Concerns', icon: 'message' },
-  { key: 'notifications', label: 'Notifications', icon: 'bell' },
   { key: 'reports', label: 'Reports', icon: 'chart' },
 ]
 
@@ -121,12 +114,16 @@ function StudentApp({ user, onLogout }) {
   const [active, setActive] = usePersisted(`globai-student-tab-${user?.userid}`, 'dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [stored, setCourse] = usePersisted(`globai-student-class-${user?.userid}`, null)
   const profileRef = useRef(null)
 
   const course = stored && stored.coursecode ? stored : null
   const code = course?.coursecode
+
+  // notifications no longer have their own page, so an old saved tab opens the dashboard
+  const view = active === 'notifications' ? 'dashboard' : active
 
   const loadNotes = useCallback(
     () => (code ? notifications.byUser(user.userid, code) : Promise.resolve([])),
@@ -173,10 +170,16 @@ function StudentApp({ user, onLogout }) {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('')
-  const unread = notes.filter((n) => !n.seen).length
 
   const go = (key) => {
     setProfileOpen(false)
+    // any link to notifications opens the bell dropdown
+    if (key === 'notifications') {
+      setNotesOpen(true)
+      setMenuOpen(false)
+      return
+    }
+    setNotesOpen(false)
     if (key === 'classes') {
       setCourse(null)
       setActive('dashboard')
@@ -220,12 +223,11 @@ function StudentApp({ user, onLogout }) {
             <button
               key={item.key}
               type="button"
-              className={active === item.key ? 'sp-nav-btn active' : 'sp-nav-btn'}
+              className={view === item.key ? 'sp-nav-btn active' : 'sp-nav-btn'}
               onClick={() => go(item.key)}
             >
               <Icon name={item.icon} />
               <span>{item.label}</span>
-              {item.key === 'notifications' && unread > 0 && <em className="sp-nav-badge">{unread}</em>}
             </button>
           ))}
         </nav>
@@ -248,15 +250,14 @@ function StudentApp({ user, onLogout }) {
           </div>
 
           <div className="sp-top-right">
-            <button
-              type="button"
-              className="sp-icon-btn"
-              aria-label="Notifications"
-              onClick={() => go('notifications')}
-            >
-              <Icon name="bell" size={19} />
-              {unread > 0 && <span className="sp-bell-badge">{unread}</span>}
-            </button>
+            <NotificationBell
+              user={user}
+              course={course}
+              items={notes}
+              open={notesOpen}
+              onOpenChange={setNotesOpen}
+              onChange={reloadNotes}
+            />
 
             <div className="sp-profile-wrap" ref={profileRef}>
               <button
@@ -293,15 +294,12 @@ function StudentApp({ user, onLogout }) {
         </header>
 
         <main className="sp-content">
-          {active === 'dashboard' && <Dashboard user={user} course={course} notes={notes} onNavigate={go} />}
-          {active === 'grades' && <Grades user={user} course={course} onNavigate={go} />}
-          {active === 'attendance' && <Attendance user={user} course={course} />}
-          {active === 'quizzes' && <Quizzes user={user} course={course} />}
-          {active === 'concerns' && <Concerns user={user} course={course} />}
-          {active === 'notifications' && (
-            <Notifications user={user} course={course} items={notes} onChange={reloadNotes} />
-          )}
-          {active === 'reports' && <ComingSoon title="Reports" />}
+          {view === 'dashboard' && <Dashboard user={user} course={course} notes={notes} onNavigate={go} />}
+          {view === 'grades' && <Grades user={user} course={course} onNavigate={go} />}
+          {view === 'attendance' && <Attendance user={user} course={course} />}
+          {view === 'quizzes' && <Quizzes user={user} course={course} />}
+          {view === 'concerns' && <Concerns user={user} course={course} />}
+          {view === 'reports' && <ComingSoon title="Reports" />}
         </main>
       </div>
     </div>
