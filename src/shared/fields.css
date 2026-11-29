@@ -1,0 +1,24 @@
+.ui-field select,
+.ui-field textarea {
+  width: 100%;
+  border: 1px solid #dbe2ef;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.ui-field select {
+  height: 44px;
+  padding: 0 14px;
+}
+.ui-field textarea {
+  min-height: 96px;
+  padding: 10px 14px;
+  resize: vertical;
+}
+.ui-field select:focus,
+.ui-field textarea:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}

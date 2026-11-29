@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react'
-import { enrollments } from '../../api'
+import { useCallback } from 'react'
+import { attendance, enrollments, grades, quizzes } from '../../api'
+import { LIVE, useLoad } from '../../shared/useLoad'
+import { GRADE_COLUMNS, attendanceStats, finalGrade, fmt, gradeTone, scoreMap } from '../../shared/grades'
+import { formatDate, formatDateTime, todayLocal } from '../../shared/format'
+import './Pages.css'
 
 function EmptyState({ title, text }) {
   return (
@@ -25,31 +29,32 @@ function EmptyState({ title, text }) {
   )
 }
 
-function Dashboard({ user, course, onNavigate }) {
-  const [classmates, setClassmates] = useState(null)
-  const [error, setError] = useState('')
+function Dashboard({ user, course, notes, onNavigate }) {
   const code = course.coursecode
+  const loadCount = useCallback(() => enrollments.countByCourse(code), [code])
+  const loadAttendance = useCallback(() => attendance.byStudent(user.userid, code), [user.userid, code])
+  const loadGrades = useCallback(() => grades.byStudent(user.userid, code), [user.userid, code])
+  const loadQuizzes = useCallback(() => quizzes.byStudent(user.userid, code), [user.userid, code])
 
-  useEffect(() => {
-    let cancelled = false
-    enrollments
-      .countByCourse(code)
-      .then((count) => {
-        if (!cancelled) setClassmates(count)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [code])
+  const count = useLoad(loadCount, LIVE)
+  const att = useLoad(loadAttendance, LIVE)
+  const gr = useLoad(loadGrades, LIVE)
+  const qz = useLoad(loadQuizzes, LIVE)
+
+  const error = count.error || att.error || gr.error || qz.error
+  const classmates = count.data
+  const stats = attendanceStats(att.data || [])
+  const scores = scoreMap(gr.data || [])
+  const final = finalGrade(scores)
+  const today = todayLocal()
+  const upcoming = (qz.data || []).filter((q) => typeof q.score !== 'number' && q.duedate >= today).slice(0, 3)
+  const recent = notes.slice(0, 4)
 
   const fullName = user?.fullname || user?.username || 'Student'
   const firstName = fullName.split(' ')[0]
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const today = new Date().toLocaleDateString('en-US', {
+  const todayText = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -65,7 +70,7 @@ function Dashboard({ user, course, onNavigate }) {
           </h1>
           <p className="sp-hero-sub">Here’s your overview for {course.title}.</p>
         </div>
-        <span className="sp-hero-chip">{today}</span>
+        <span className="sp-hero-chip">{todayText}</span>
       </section>
 
       {error && <div className="sp-alert">{error}</div>}
@@ -93,8 +98,23 @@ function Dashboard({ user, course, onNavigate }) {
         <article className="sp-card">
           <div className="sp-card-head">
             <h2 className="sp-card-title">Attendance Rate</h2>
+            <button type="button" className="sp-link" onClick={() => onNavigate('attendance')}>
+              View all
+            </button>
           </div>
-          <EmptyState title="No attendance yet" text="Your attendance will appear here once it is recorded." />
+          {stats.rate === null ? (
+            <EmptyState title="No attendance yet" text="Your attendance will appear here once it is recorded." />
+          ) : (
+            <>
+              <span className="sp-big">{stats.rate}%</span>
+              <div className="sp-progress">
+                <span style={{ width: `${stats.rate}%` }} />
+              </div>
+              <p className="sp-muted sp-mt">
+                Present {stats.present} · Late {stats.late} · Absent {stats.absent}
+              </p>
+            </>
+          )}
         </article>
 
         <article className="sp-card">
@@ -104,17 +124,53 @@ function Dashboard({ user, course, onNavigate }) {
               View all
             </button>
           </div>
-          <EmptyState title="No quizzes yet" text="Quizzes from your teachers will show up here." />
+          {upcoming.length === 0 ? (
+            <EmptyState title="No quizzes yet" text="Quizzes from your teachers will show up here." />
+          ) : (
+            <div className="sp-list">
+              {upcoming.map((q) => (
+                <div key={q.quizid} className="sp-row">
+                  <div>
+                    <span className="sp-row-title">{q.title}</span>
+                    <span className="sp-row-sub">Due {formatDate(q.duedate)}</span>
+                  </div>
+                  <span className="sp-badge sp-badge-blue">{q.totalpoints} pts</span>
+                </div>
+              ))}
+            </div>
+          )}
         </article>
       </section>
 
       <section className="sp-bottom">
         <article className="sp-card">
           <div className="sp-card-head">
-            <h2 className="sp-card-title">Grade Trend</h2>
-            <span className="sp-muted">Term averages</span>
+            <h2 className="sp-card-title">Grade Summary</h2>
+            <button type="button" className="sp-link" onClick={() => onNavigate('grades')}>
+              View all
+            </button>
           </div>
-          <EmptyState title="No grades yet" text="Your grade trend will appear once grades are posted." />
+          {final === null ? (
+            <EmptyState title="No grades yet" text="Your grades will appear once your teacher posts them." />
+          ) : (
+            <>
+              <div className="sp-final">
+                <span className="sp-big">{fmt(final)}</span>
+                <div>
+                  <strong>Final grade</strong>
+                  <span className="sp-muted">Average of the grades posted so far</span>
+                </div>
+              </div>
+              <div className="sp-items">
+                {GRADE_COLUMNS.map((c) => (
+                  <div key={c} className="sp-item">
+                    <strong>{c}</strong>
+                    <span className={`sp-badge sp-badge-${gradeTone(scores[c] ?? null)}`}>{fmt(scores[c])}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </article>
 
         <article className="sp-card">
@@ -124,7 +180,21 @@ function Dashboard({ user, course, onNavigate }) {
               View all
             </button>
           </div>
-          <EmptyState title="You are all caught up" text="New notifications will show up here." />
+          {recent.length === 0 ? (
+            <EmptyState title="You are all caught up" text="New notifications will show up here." />
+          ) : (
+            <div className="sp-list">
+              {recent.map((n) => (
+                <div key={n.notificationid} className={n.seen ? 'sp-note' : 'sp-note unread'}>
+                  <span className="sp-note-dot" />
+                  <div className="sp-note-body">
+                    <span className="sp-row-title">{n.message}</span>
+                    <span className="sp-row-time">{formatDateTime(n.createdat)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </article>
       </section>
     </div>

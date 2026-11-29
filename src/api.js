@@ -37,6 +37,8 @@ function remove(path) {
   return request(path, { method: 'DELETE' }).then((res) => res.text())
 }
 
+const enc = encodeURIComponent
+
 export const login = (username, password) => send('POST', '/user/api/login', { username, password })
 
 export const register = (user) => send('POST', '/user/api/postNewUser', user)
@@ -46,15 +48,48 @@ export const getUser = (userid) => read(`/user/api/getUser/${userid}`)
 export const courses = {
   byTeacher: (userid) => read(`/course/api/getCoursesByTeacher/${userid}`),
   create: (userid, course) => send('POST', `/course/api/postCourse?userid=${userid}`, course),
-  update: (code, course) => send('PUT', `/course/api/putCourse/${encodeURIComponent(code)}`, course),
-  remove: (code) => remove(`/course/api/deleteCourse/${encodeURIComponent(code)}`),
+  update: (code, course) => send('PUT', `/course/api/putCourse/${enc(code)}`, course),
+  remove: (code) => remove(`/course/api/deleteCourse/${enc(code)}`),
 }
 
 export const enrollments = {
   byStudent: (userid) => read(`/enrollment/api/getEnrollmentsByStudent/${userid}`),
   byTeacher: (userid) => read(`/enrollment/api/getEnrollmentsByTeacher/${userid}`),
-  countByCourse: (code) => read(`/enrollment/api/countByCourse/${encodeURIComponent(code)}`),
-  join: (userid, code) =>
-    send('POST', `/enrollment/api/joinCourse?userid=${userid}&code=${encodeURIComponent(code)}`),
+  countByCourse: (code) => read(`/enrollment/api/countByCourse/${enc(code)}`),
+  join: (userid, code) => send('POST', `/enrollment/api/joinCourse?userid=${userid}&code=${enc(code)}`),
   remove: (id) => remove(`/enrollment/api/deleteEnrollment/${id}`),
+}
+
+export const attendance = {
+  byCourse: (code) => read(`/attendance/api/getAttendanceByCourse/${enc(code)}`),
+  byStudent: (userid, code) => read(`/attendance/api/getAttendanceByStudent/${userid}/${enc(code)}`),
+  save: (body) => send('POST', '/attendance/api/saveSession', body),
+}
+
+export const grades = {
+  byCourse: (code) => read(`/grade/api/getGradesByCourse/${enc(code)}`),
+  byStudent: (userid, code) => read(`/grade/api/getGradesByStudent/${userid}/${enc(code)}`),
+  save: (body) => send('POST', '/grade/api/saveGrade', body),
+}
+
+export const quizzes = {
+  byCourse: (code) => read(`/quiz/api/getQuizzesByCourse/${enc(code)}`),
+  byStudent: (userid, code) => read(`/quiz/api/getQuizzesByStudent/${userid}/${enc(code)}`),
+  results: (code) => read(`/quiz/api/getResultsByCourse/${enc(code)}`),
+  create: (body) => send('POST', '/quiz/api/postQuiz', body),
+  update: (id, body) => send('PUT', `/quiz/api/putQuiz/${id}`, body),
+  remove: (id) => remove(`/quiz/api/deleteQuiz/${id}`),
+  saveResult: (body) => send('POST', '/quiz/api/saveResult', body),
+}
+
+export const concerns = {
+  byCourse: (code) => read(`/concern/api/getConcernsByCourse/${enc(code)}`),
+  byStudent: (userid, code) => read(`/concern/api/getConcernsByStudent/${userid}/${enc(code)}`),
+  create: (userid, code, body) => send('POST', `/concern/api/postConcern?userid=${userid}&code=${enc(code)}`, body),
+  reply: (id, body) => send('PUT', `/concern/api/replyConcern/${id}`, body),
+}
+
+export const notifications = {
+  byUser: (userid, code) => read(`/notification/api/getNotifications/${userid}/${enc(code)}`),
+  markAllSeen: (userid, code) => send('PUT', `/notification/api/markAllSeen/${userid}/${enc(code)}`),
 }

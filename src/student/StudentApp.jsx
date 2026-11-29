@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { enrollments } from '../api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { enrollments, notifications } from '../api'
 import { usePersisted } from '../shared/usePersisted'
+import { LIVE, useLoad } from '../shared/useLoad'
 import './student.css'
 import Dashboard from './pages/Dashboard'
 import MyClasses from './pages/MyClasses'
+import Grades from './pages/Grades'
+import Attendance from './pages/Attendance'
+import Quizzes from './pages/Quizzes'
+import Concerns from './pages/Concerns'
+import Notifications from './pages/Notifications'
 import { BrandMark } from '../auth/AuthLayout'
 
 const ICONS = {
@@ -122,6 +128,13 @@ function StudentApp({ user, onLogout }) {
   const course = stored && stored.coursecode ? stored : null
   const code = course?.coursecode
 
+  const loadNotes = useCallback(
+    () => (code ? notifications.byUser(user.userid, code) : Promise.resolve([])),
+    [user.userid, code],
+  )
+  const { data: noteData, reload: reloadNotes } = useLoad(loadNotes, LIVE)
+  const notes = noteData || []
+
   useEffect(() => {
     if (!code) return
     let cancelled = false
@@ -160,8 +173,7 @@ function StudentApp({ user, onLogout }) {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('')
-  const unread = 0
-  const current = NAV.find((n) => n.key === active)
+  const unread = notes.filter((n) => !n.seen).length
 
   const go = (key) => {
     setProfileOpen(false)
@@ -281,11 +293,15 @@ function StudentApp({ user, onLogout }) {
         </header>
 
         <main className="sp-content">
-          {active === 'dashboard' ? (
-            <Dashboard user={user} course={course} onNavigate={go} />
-          ) : (
-            <ComingSoon title={current ? current.label : 'Page'} />
+          {active === 'dashboard' && <Dashboard user={user} course={course} notes={notes} onNavigate={go} />}
+          {active === 'grades' && <Grades user={user} course={course} onNavigate={go} />}
+          {active === 'attendance' && <Attendance user={user} course={course} />}
+          {active === 'quizzes' && <Quizzes user={user} course={course} />}
+          {active === 'concerns' && <Concerns user={user} course={course} />}
+          {active === 'notifications' && (
+            <Notifications user={user} course={course} items={notes} onChange={reloadNotes} />
           )}
+          {active === 'reports' && <ComingSoon title="Reports" />}
         </main>
       </div>
     </div>

@@ -13,6 +13,8 @@ public interface EnrollmentRepository extends JpaRepository<EnrollmentEntity, In
 
     Optional<EnrollmentEntity> findByStudent_StudentidAndCourse_Coursecode(int studentid, String coursecode);
 
+    Optional<EnrollmentEntity> findByStudent_User_UseridAndCourse_Coursecode(int userid, String coursecode);
+
     List<EnrollmentEntity> findByStudent_User_Userid(int userid);
 
     List<EnrollmentEntity> findByCourse_Coursecode(String coursecode);

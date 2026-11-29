@@ -1,0 +1,121 @@
+.tp-gb-input {
+  width: 84px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--tp-border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  outline: none;
+}
+.tp-gb-input:focus {
+  border-color: var(--tp-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+.tp-sv-table td.tp-gb-final {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tp-navy);
+}
+.tp-quiz-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-quiz-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #eef1f6;
+}
+.tp-quiz-list li:last-child {
+  border-bottom: none;
+}
+.tp-quiz-list strong {
+  display: block;
+  font-size: 14px;
+}
+.tp-quiz-list span {
+  font-size: 12.5px;
+  color: var(--tp-muted);
+}
+.tp-quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tp-score-list {
+  max-height: 52vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.tp-score-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eef1f6;
+  font-size: 14px;
+}
+.tp-concern {
+  padding: 16px 0;
+  border-bottom: 1px solid #eef1f6;
+}
+.tp-concern:last-child {
+  border-bottom: none;
+}
+.tp-concern-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.tp-concern-top strong {
+  display: block;
+  font-size: 14px;
+}
+.tp-concern-top span {
+  font-size: 12.5px;
+  color: var(--tp-muted);
+}
+.tp-concern p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.tp-concern-reply {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--tp-blue);
+  border-radius: 8px;
+  background: #f1f6ff;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.tp-concern-btn {
+  margin-top: 12px;
+}
+.tp-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tp-pill-open {
+  background: #fef3c7;
+  color: #b45309;
+}
+.tp-pill-done {
+  background: #dcfce7;
+  color: #15803d;
+}

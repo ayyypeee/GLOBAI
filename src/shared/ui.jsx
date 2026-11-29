@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import './ui.css'
+import './fields.css'
 
 export function Modal({ title, text, onClose, wide, children }) {
   useEffect(() => {
@@ -48,6 +49,39 @@ export function Field({ label, value, onChange, type = 'text', placeholder, min,
         placeholder={placeholder}
         min={min}
         max={max}
+        onChange={(e) => onChange(e.target.value)}
+        required
+      />
+    </label>
+  )
+}
+
+export function Select({ label, value, onChange, options }) {
+  return (
+    <label className="ui-field">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} required>
+        <option value="" disabled>
+          Choose...
+        </option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export function TextArea({ label, value, onChange, placeholder, maxLength = 1000 }) {
+  return (
+    <label className="ui-field">
+      <span>{label}</span>
+      <textarea
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         required
       />
