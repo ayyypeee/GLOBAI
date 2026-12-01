@@ -1,7 +1,7 @@
 import { byLastName } from '../../shared/format'
 import DashboardTab from './tabs/DashboardTab'
 import StudentsTab from './tabs/StudentsTab'
-import GradebookTab from './tabs/GradebookTab'
+import GradeComputationTab from './tabs/GradeComputationTab'
 import AttendanceTab from './tabs/AttendanceTab'
 import QuizTab from './tabs/QuizTab'
 import ConcernsTab from './tabs/ConcernsTab'
@@ -64,7 +64,7 @@ function SubjectView({ course, roster, tab, onTab, onRosterChange }) {
 
       {tab === 'dashboard' && <DashboardTab course={course} roster={students} onGo={onTab} />}
       {tab === 'students' && <StudentsTab course={course} roster={students} onChanged={onRosterChange} />}
-      {tab === 'gradebook' && <GradebookTab course={course} roster={students} />}
+      {tab === 'gradebook' && <GradeComputationTab course={course} roster={students} />}
       {tab === 'attendance' && <AttendanceTab course={course} roster={students} />}
       {tab === 'quizzes' && <QuizTab course={course} roster={students} />}
       {tab === 'concerns' && <ConcernsTab course={course} />}
