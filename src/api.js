@@ -93,3 +93,8 @@ export const notifications = {
   byUser: (userid, code) => read(`/notification/api/getNotifications/${userid}/${enc(code)}`),
   markAllSeen: (userid, code) => send('PUT', `/notification/api/markAllSeen/${userid}/${enc(code)}`),
 }
+export const gradebook = {
+  get: (code) => read(`/gradebook/api/getGradebook/${enc(code)}`),
+  save: (code, body) => send('PUT', `/gradebook/api/saveGradebook/${enc(code)}`, body),
+  forStudent: (userid, code) => read(`/gradebook/api/getStudentGradebook/${userid}/${enc(code)}`),
+}

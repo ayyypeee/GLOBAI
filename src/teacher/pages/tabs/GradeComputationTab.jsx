@@ -1,81 +1,109 @@
-import { useEffect, useMemo, useState } from 'react'
-import { usePersisted } from '../../../shared/usePersisted'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { gradebook } from '../../../api'
+import { EMPTY_BOOK, computeGrade, fmt, groupItems, pct, uid } from '../../../shared/gradebook'
 import './GradeComputationTab.css'
 
-const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-const fmt = (n) => (Math.round(n * 100) / 100).toFixed(2)
-const pct = (n, d) => (d > 0 ? (n / d) * 100 : 0)
+const SAVE_DELAY = 700
 
-// mode 'points'   = total score / total max of all items (like Class Standing)
-// mode 'weighted' = each item has its own weight % (like an exam with Exam / PPTX / Video)
-const DEFAULT_CONFIG = {
-  passing: 60,
-  scale: { factor: 0.05, min: 1, max: 5 },
-  periods: [
-    {
-      id: 'midterm',
-      label: 'Midterm',
-      weight: 50,
-      components: [
-        { id: 'mt-cs', label: 'Class Standing', mode: 'points', weight: 40 },
-        { id: 'mt-prelim', label: 'Prelim Exam', mode: 'weighted', weight: 20 },
-        { id: 'mt-exam', label: 'Midterm Exam', mode: 'weighted', weight: 40 },
-      ],
-    },
-    {
-      id: 'final',
-      label: 'Final',
-      weight: 50,
-      components: [
-        { id: 'fn-cs', label: 'Class Standing', mode: 'points', weight: 40 },
-        { id: 'fn-prefinal', label: 'Prefinal Exam', mode: 'weighted', weight: 20 },
-        { id: 'fn-exam', label: 'Final Exam', mode: 'weighted', weight: 40 },
-      ],
-    },
-  ],
-}
-
-const DEFAULT_DATA = { config: DEFAULT_CONFIG, activities: [], scores: {}, extra: {} }
-
-function componentPercent(comp, activities, sc) {
-  const items = activities.filter((a) => a.component === comp.id)
-  if (comp.mode === 'points') {
-    const got = items.reduce((s, a) => s + (Number(sc[a.id]) || 0), 0)
-    const max = items.reduce((s, a) => s + a.max, 0)
-    return pct(got, max)
+// fill in anything missing so old or partial data can never crash the page
+function normalize(raw) {
+  const book = raw && raw.config ? raw : EMPTY_BOOK
+  return {
+    config: book.config,
+    activities: Array.isArray(book.activities) ? book.activities : [],
+    scores: book.scores && typeof book.scores === 'object' ? book.scores : {},
+    extra: book.extra && typeof book.extra === 'object' ? book.extra : {},
   }
-  const weighted = items.filter((a) => a.weight > 0)
-  const totalW = weighted.reduce((s, a) => s + a.weight, 0)
-  if (!totalW) return 0
-  return weighted.reduce((s, a) => s + pct(Number(sc[a.id]) || 0, a.max) * a.weight, 0) / totalW
 }
 
-function periodResult(period, activities, sc) {
-  const rows = period.components.map((c) => ({ comp: c, percent: componentPercent(c, activities, sc) }))
-  const totalW = period.components.reduce((s, c) => s + c.weight, 0)
-  const grade = totalW ? rows.reduce((s, r) => s + r.percent * r.comp.weight, 0) / totalW : 0
-  return { rows, grade, totalW }
-}
-
-function groupItems(items) {
-  const map = new Map()
-  items.forEach((a) => {
-    const key = a.group || ''
-    if (!map.has(key)) map.set(key, [])
-    map.get(key).push(a)
+// remove items (and every student's score for them)
+function dropActivities(book, ids) {
+  if (ids.length === 0) return book
+  const scores = {}
+  Object.entries(book.scores).forEach(([student, sc]) => {
+    scores[student] = Object.fromEntries(Object.entries(sc).filter(([id]) => !ids.includes(id)))
   })
-  return [...map.entries()]
+  return { ...book, scores, activities: book.activities.filter((a) => !ids.includes(a.id)) }
 }
 
 function GradeComputationTab({ course, roster }) {
-  const courseCode = course.coursecode
-  const [data, setData] = usePersisted(`globai-gradebook-v2-${courseCode}`, DEFAULT_DATA)
+  const code = course.coursecode
+  const [book, setBook] = useState(null)
+  const [status, setStatus] = useState('loading') // loading | saved | saving | error
+  const [message, setMessage] = useState('')
   const [studentId, setStudentId] = useState('')
   const [periodId, setPeriodId] = useState('')
   const [showSettings, setShowSettings] = useState(false)
   const [form, setForm] = useState({ component: '', group: '', name: '', score: '', max: '' })
 
-  const config = data.config
+  const bookRef = useRef(null)
+  const timer = useRef(null)
+  const dirty = useRef(false)
+
+  // ---------- load once, then keep saving to the server ----------
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    if (!dirty.current || !bookRef.current) return
+    dirty.current = false
+    try {
+      await gradebook.save(code, bookRef.current)
+      setStatus(dirty.current ? 'saving' : 'saved')
+      setMessage('')
+    } catch (err) {
+      dirty.current = true
+      setStatus('error')
+      setMessage(err.message)
+    }
+  }, [code])
+
+  useEffect(() => {
+    let cancelled = false
+    gradebook
+      .get(code)
+      .then((saved) => {
+        if (cancelled) return
+        let start = saved
+        if (!saved || !saved.config) {
+          // one-time move of a gradebook that used to live only in this browser
+          try {
+            const old = localStorage.getItem(`globai-gradebook-v2-${code}`)
+            if (old) {
+              start = JSON.parse(old)
+              dirty.current = true
+            }
+          } catch {
+            start = null
+          }
+        }
+        bookRef.current = normalize(start)
+        setBook(bookRef.current)
+        setStatus('saved')
+        if (dirty.current) timer.current = setTimeout(flush, 0)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setStatus('error')
+        setMessage(err.message)
+      })
+    return () => {
+      cancelled = true
+      flush() // do not lose the last edit when the teacher leaves the tab
+    }
+  }, [code, flush])
+
+  const update = useCallback(
+    (fn) => {
+      if (!bookRef.current) return
+      bookRef.current = fn(bookRef.current)
+      setBook(bookRef.current)
+      dirty.current = true
+      setStatus('saving')
+      clearTimeout(timer.current)
+      timer.current = setTimeout(flush, SAVE_DELAY)
+    },
+    [flush],
+  )
+
   const students = useMemo(
     () => roster.map((r) => ({ id: String(r.enrollmentid), name: r.student.user.fullname })),
     [roster],
@@ -85,43 +113,35 @@ function GradeComputationTab({ course, roster }) {
     if (students.length && !students.some((s) => s.id === studentId)) setStudentId(students[0].id)
   }, [students, studentId])
 
+  const config = book?.config
+  const sc = useMemo(() => book?.scores[studentId] || {}, [book, studentId])
+  const result = useMemo(
+    () => (book ? computeGrade(book, sc, book.extra[studentId] || 0) : null),
+    [book, sc, studentId],
+  )
+
+  if (status === 'loading') return <div className="gc-card">Loading gradebook...</div>
+  if (!book) return <div className="gc-card gc-warn">{message || 'Could not load the gradebook.'}</div>
+  if (!students.length) return <div className="gc-card">No enrolled students yet.</div>
+
+  const student = students.find((s) => s.id === studentId)
   const period = config.periods.find((p) => p.id === periodId) || config.periods[0]
   const comps = period ? period.components : []
   const activeComp = comps.find((c) => c.id === form.component) || comps[0]
-  const sc = data.scores[studentId] || {}
 
-  const patch = (next) => setData({ ...data, ...next })
-  const setConfig = (next) => patch({ config: next })
-
-  // ---------- settings editing ----------
-  const setPassing = (v) => setConfig({ ...config, passing: Number(v) || 0 })
-  const setScale = (key, v) => setConfig({ ...config, scale: { ...config.scale, [key]: Number(v) || 0 } })
-
+  // ---------- settings ----------
+  const setConfig = (change) => update((b) => ({ ...b, config: { ...b.config, ...change } }))
+  const setScale = (key, v) => setConfig({ scale: { ...config.scale, [key]: Number(v) || 0 } })
   const updatePeriod = (pid, change) =>
-    setConfig({ ...config, periods: config.periods.map((p) => (p.id === pid ? { ...p, ...change } : p)) })
-
-  const addPeriod = () =>
-    setConfig({
-      ...config,
-      periods: [...config.periods, { id: uid(), label: 'New Period', weight: 0, components: [] }],
-    })
-
-  const removePeriod = (pid) => {
-    const target = config.periods.find((p) => p.id === pid)
-    const compIds = target.components.map((c) => c.id)
-    setData({
-      ...data,
-      config: { ...config, periods: config.periods.filter((p) => p.id !== pid) },
-      activities: data.activities.filter((a) => !compIds.includes(a.component)),
-    })
-  }
+    setConfig({ periods: config.periods.map((p) => (p.id === pid ? { ...p, ...change } : p)) })
 
   const updateComp = (pid, cid, change) =>
     updatePeriod(pid, {
-      components: config.periods
-        .find((p) => p.id === pid)
-        .components.map((c) => (c.id === cid ? { ...c, ...change } : c)),
+      components: config.periods.find((p) => p.id === pid).components.map((c) => (c.id === cid ? { ...c, ...change } : c)),
     })
+
+  const addPeriod = () =>
+    setConfig({ periods: [...config.periods, { id: uid(), label: 'New Period', weight: 0, components: [] }] })
 
   const addComp = (pid) =>
     updatePeriod(pid, {
@@ -132,19 +152,26 @@ function GradeComputationTab({ course, roster }) {
     })
 
   const removeComp = (pid, cid) =>
-    setData({
-      ...data,
-      config: {
-        ...config,
-        periods: config.periods.map((p) =>
-          p.id === pid ? { ...p, components: p.components.filter((c) => c.id !== cid) } : p,
-        ),
-      },
-      activities: data.activities.filter((a) => a.component !== cid),
+    update((b) => {
+      const periods = b.config.periods.map((p) =>
+        p.id === pid ? { ...p, components: p.components.filter((c) => c.id !== cid) } : p,
+      )
+      const ids = b.activities.filter((a) => a.component === cid).map((a) => a.id)
+      return dropActivities({ ...b, config: { ...b.config, periods } }, ids)
     })
 
-  const resetConfig = () => {
-    if (window.confirm('Reset computation to default? Items and scores will be cleared.')) setData(DEFAULT_DATA)
+  const removePeriod = (pid) => {
+    if (!window.confirm('Remove this period with all of its items and scores?')) return
+    update((b) => {
+      const target = b.config.periods.find((p) => p.id === pid)
+      const compIds = target.components.map((c) => c.id)
+      const ids = b.activities.filter((a) => compIds.includes(a.component)).map((a) => a.id)
+      return dropActivities({ ...b, config: { ...b.config, periods: b.config.periods.filter((p) => p.id !== pid) } }, ids)
+    })
+  }
+
+  const resetAll = () => {
+    if (window.confirm('Reset the computation to default? All items and scores will be deleted.')) update(() => EMPTY_BOOK)
   }
 
   // ---------- items and scores ----------
@@ -161,51 +188,41 @@ function GradeComputationTab({ course, roster }) {
       group: activeComp.mode === 'points' ? form.group.trim() : '',
       name: form.name.trim(),
       max: formMax,
-      // exam items share equally unless the teacher edits their weight in the list
-      weight: activeComp.mode === 'weighted' ? 100 : 0,
+      weight: activeComp.mode === 'weighted' ? 100 : 0, // items share equally until edited
     }
-    const next = { activities: [...data.activities, activity] }
-    if (formScore !== null && studentId) {
-      next.scores = {
-        ...data.scores,
-        [studentId]: { ...sc, [activity.id]: Math.min(Math.max(formScore, 0), formMax) },
+    update((b) => {
+      const next = { ...b, activities: [...b.activities, activity] }
+      if (formScore !== null && Number.isFinite(formScore)) {
+        next.scores = {
+          ...b.scores,
+          [studentId]: { ...b.scores[studentId], [activity.id]: Math.min(Math.max(formScore, 0), formMax) },
+        }
       }
-    }
-    patch(next)
+      return next
+    })
     setForm({ ...form, name: '', score: '', max: '' })
   }
 
   const updateActivity = (id, change) =>
-    patch({ activities: data.activities.map((a) => (a.id === id ? { ...a, ...change } : a)) })
+    update((b) => ({ ...b, activities: b.activities.map((a) => (a.id === id ? { ...a, ...change } : a)) }))
 
-  const removeActivity = (id) => patch({ activities: data.activities.filter((a) => a.id !== id) })
+  const setScore = (actId, value, max) =>
+    update((b) => {
+      const mine = { ...b.scores[studentId] }
+      const n = Number(value)
+      if (value === '' || !Number.isFinite(n)) delete mine[actId]
+      else mine[actId] = Math.min(Math.max(n, 0), max)
+      return { ...b, scores: { ...b.scores, [studentId]: mine } }
+    })
 
-  const setScore = (actId, value, max) => {
-    const next = { ...sc }
-    if (value === '') delete next[actId]
-    else next[actId] = Math.min(Math.max(Number(value), 0), max)
-    patch({ scores: { ...data.scores, [studentId]: next } })
-  }
+  const setExtra = (value) =>
+    update((b) => ({ ...b, extra: { ...b.extra, [studentId]: Number(value) || 0 } }))
 
-  const setExtra = (value) => patch({ extra: { ...data.extra, [studentId]: Number(value) || 0 } })
-
-  // ---------- computation ----------
-  const result = useMemo(() => {
-    const periods = config.periods.map((p) => ({ period: p, ...periodResult(p, data.activities, sc) }))
-    const totalW = config.periods.reduce((s, p) => s + p.weight, 0)
-    const overall = totalW ? periods.reduce((s, r) => s + r.grade * r.period.weight, 0) / totalW : 0
-    const extra = data.extra[studentId] || 0
-    const raw = overall * config.scale.factor + extra
-    const official = Math.min(Math.max(raw, config.scale.min), config.scale.max)
-    return { periods, overall, extra, raw, official, totalW, passed: overall >= config.passing }
-  }, [config, data, sc, studentId])
-
-  if (!students.length) return <div className="gc-card">No enrolled students yet.</div>
-
-  const datalistId = `gc-groups-${activeComp?.id}`
   const existingGroups = [
-    ...new Set(data.activities.filter((a) => a.component === activeComp?.id && a.group).map((a) => a.group)),
+    ...new Set(book.activities.filter((a) => a.component === activeComp?.id && a.group).map((a) => a.group)),
   ]
+  const periodsTotal = config.periods.reduce((s, p) => s + p.weight, 0)
+  const hasItems = book.activities.some((a) => comps.some((c) => c.id === a.component))
 
   return (
     <div className="gc">
@@ -224,16 +241,20 @@ function GradeComputationTab({ course, roster }) {
         <button type="button" className="gc-btn-ghost" onClick={() => setShowSettings(!showSettings)}>
           {showSettings ? 'Close computation settings' : 'Edit computation'}
         </button>
+        <span className={status === 'error' ? 'gc-warn' : 'gc-hint'}>
+          {status === 'saving' && 'Saving...'}
+          {status === 'saved' && 'All changes saved. Students see them right away.'}
+          {status === 'error' && `Not saved: ${message}`}
+        </span>
       </div>
 
       {showSettings && (
         <section className="gc-card gc-settings">
           <h3>Computation settings</h3>
-
           <div className="gc-set-line">
             <label className="gc-inline">
               Passing %
-              <input type="number" min="0" max="100" value={config.passing} onChange={(e) => setPassing(e.target.value)} />
+              <input type="number" min="0" max="100" value={config.passing} onChange={(e) => setConfig({ passing: Number(e.target.value) || 0 })} />
             </label>
             <label className="gc-inline">
               Overall % ×
@@ -248,28 +269,17 @@ function GradeComputationTab({ course, roster }) {
               <input type="number" step="0.1" value={config.scale.max} onChange={(e) => setScale('max', e.target.value)} />
             </label>
           </div>
-          <p className="gc-hint">
-            Official grade = Overall % × multiplier + additional points, kept between lowest and highest grade.
-          </p>
+          <p className="gc-hint">Official grade = Overall % × multiplier + additional points, kept between the lowest and highest grade.</p>
 
           {config.periods.map((p) => {
             const w = p.components.reduce((s, c) => s + c.weight, 0)
             return (
               <div key={p.id} className="gc-set-period">
                 <div className="gc-set-line">
-                  <input
-                    className="gc-set-name"
-                    value={p.label}
-                    onChange={(e) => updatePeriod(p.id, { label: e.target.value })}
-                  />
+                  <input className="gc-set-name" value={p.label} onChange={(e) => updatePeriod(p.id, { label: e.target.value })} />
                   <label className="gc-inline">
                     Weight in overall %
-                    <input
-                      type="number"
-                      min="0"
-                      value={p.weight}
-                      onChange={(e) => updatePeriod(p.id, { weight: Number(e.target.value) || 0 })}
-                    />
+                    <input type="number" min="0" value={p.weight} onChange={(e) => updatePeriod(p.id, { weight: Number(e.target.value) || 0 })} />
                   </label>
                   <button type="button" className="x" onClick={() => removePeriod(p.id)} disabled={config.periods.length < 2}>
                     Remove period
@@ -278,23 +288,14 @@ function GradeComputationTab({ course, roster }) {
 
                 {p.components.map((c) => (
                   <div key={c.id} className="gc-set-line gc-set-comp">
-                    <input
-                      className="gc-set-name"
-                      value={c.label}
-                      onChange={(e) => updateComp(p.id, c.id, { label: e.target.value })}
-                    />
+                    <input className="gc-set-name" value={c.label} onChange={(e) => updateComp(p.id, c.id, { label: e.target.value })} />
                     <select value={c.mode} onChange={(e) => updateComp(p.id, c.id, { mode: e.target.value })}>
                       <option value="points">Total points (score ÷ over)</option>
                       <option value="weighted">Items with own weight %</option>
                     </select>
                     <label className="gc-inline">
                       Weight %
-                      <input
-                        type="number"
-                        min="0"
-                        value={c.weight}
-                        onChange={(e) => updateComp(p.id, c.id, { weight: Number(e.target.value) || 0 })}
-                      />
+                      <input type="number" min="0" value={c.weight} onChange={(e) => updateComp(p.id, c.id, { weight: Number(e.target.value) || 0 })} />
                     </label>
                     <button type="button" className="x" onClick={() => removeComp(p.id, c.id)}>
                       ✕
@@ -316,8 +317,8 @@ function GradeComputationTab({ course, roster }) {
             <button type="button" className="gc-btn-ghost" onClick={addPeriod}>
               + Add period
             </button>
-            <span className={result.totalW === 100 ? 'gc-ok' : 'gc-warn'}>Periods total {result.totalW}%</span>
-            <button type="button" className="x" onClick={resetConfig}>
+            <span className={periodsTotal === 100 ? 'gc-ok' : 'gc-warn'}>Periods total {periodsTotal}%</span>
+            <button type="button" className="x" onClick={resetAll}>
               Reset to default
             </button>
           </div>
@@ -341,60 +342,39 @@ function GradeComputationTab({ course, roster }) {
           <section className="gc-card">
             <h3>Add quiz / activity / exam item</h3>
             <form onSubmit={addActivity} className="gc-form">
-              <select value={activeComp?.id} onChange={(e) => setForm({ ...form, component: e.target.value })}>
+              <select value={activeComp.id} onChange={(e) => setForm({ ...form, component: e.target.value })}>
                 {comps.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
                   </option>
                 ))}
               </select>
-              {activeComp?.mode === 'points' && (
+              {activeComp.mode === 'points' && (
                 <>
-                  <input
-                    list={datalistId}
-                    placeholder="Group (Quiz, Seatwork...)"
-                    value={form.group}
-                    onChange={(e) => setForm({ ...form, group: e.target.value })}
-                  />
-                  <datalist id={datalistId}>
+                  <input list={`gc-groups-${activeComp.id}`} placeholder="Group (Quiz, Seatwork...)" value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })} />
+                  <datalist id={`gc-groups-${activeComp.id}`}>
                     {existingGroups.map((g) => (
                       <option key={g} value={g} />
                     ))}
                   </datalist>
                 </>
               )}
-              <input
-                placeholder="Name (e.g. Roles of PM)"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-              <input
-                type="number"
-                min="0"
-                placeholder="Score"
-                value={form.score}
-                onChange={(e) => setForm({ ...form, score: e.target.value })}
-              />
-              <input
-                type="number"
-                min="1"
-                placeholder="Over (max score)"
-                value={form.max}
-                onChange={(e) => setForm({ ...form, max: e.target.value })}
-              />
-              <button type="submit">Add</button>
+              <input placeholder="Name (e.g. Roles of PM)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input type="number" min="0" placeholder="Score" value={form.score} onChange={(e) => setForm({ ...form, score: e.target.value })} />
+              <input type="number" min="1" placeholder="Over (max score)" value={form.max} onChange={(e) => setForm({ ...form, max: e.target.value })} />
+              <button type="submit" disabled={!form.name.trim() || !(formMax > 0)}>
+                Add
+              </button>
             </form>
 
             <p className="gc-preview">
               {previewPercent === null
                 ? 'Type the score and the over to see the percentage.'
-                : `${form.score} / ${form.max} = ${fmt(previewPercent)}%`}
-              {students.find((s) => s.id === studentId) &&
-                ` (saved for ${students.find((s) => s.id === studentId).name})`}
+                : `${form.score} / ${form.max} = ${fmt(previewPercent)}% (saved for ${student.name})`}
             </p>
 
             {comps.map((c) => {
-              const items = data.activities.filter((a) => a.component === c.id)
+              const items = book.activities.filter((a) => a.component === c.id)
               return (
                 <div key={c.id} className="gc-group">
                   <div className="gc-group-head">
@@ -412,16 +392,9 @@ function GradeComputationTab({ course, roster }) {
                           <span>{a.name}</span>
                           <span>/ {a.max}</span>
                           {c.mode === 'weighted' && (
-                            <input
-                              className="gc-weight"
-                              type="number"
-                              min="0"
-                              title="Weight of this item"
-                              value={a.weight}
-                              onChange={(e) => updateActivity(a.id, { weight: Number(e.target.value) || 0 })}
-                            />
+                            <input className="gc-weight" type="number" min="0" title="Weight of this item" value={a.weight} onChange={(e) => updateActivity(a.id, { weight: Number(e.target.value) || 0 })} />
                           )}
-                          <button type="button" className="x" onClick={() => removeActivity(a.id)}>
+                          <button type="button" className="x" onClick={() => update((b) => dropActivities(b, [a.id]))}>
                             ✕
                           </button>
                         </div>
@@ -434,55 +407,42 @@ function GradeComputationTab({ course, roster }) {
           </section>
 
           <section className="gc-card">
-            <h3>Scores — {students.find((s) => s.id === studentId)?.name}</h3>
-            {comps.map((c) => {
-              const items = data.activities.filter((a) => a.component === c.id)
-              if (!items.length) return null
-              const got = items.reduce((s, a) => s + (Number(sc[a.id]) || 0), 0)
-              const max = items.reduce((s, a) => s + a.max, 0)
-              return (
-                <div key={c.id} className="gc-group">
-                  <div className="gc-group-head">
-                    <b>{c.label}</b>
-                    <span>
-                      {c.mode === 'points'
-                        ? `${got} / ${max} (${fmt(pct(got, max))}%)`
-                        : `${fmt(componentPercent(c, data.activities, sc))}%`}
-                    </span>
-                  </div>
-                  {groupItems(items).map(([group, list]) => (
-                    <div key={group}>
-                      {group && <div className="gc-sub">{group}</div>}
-                      {list.map((a) => (
-                        <div key={a.id} className="gc-row">
-                          <span>{a.name}</span>
-                          <input
-                            type="number"
-                            min="0"
-                            max={a.max}
-                            value={sc[a.id] ?? ''}
-                            onChange={(e) => setScore(a.id, e.target.value, a.max)}
-                          />
-                          <span>/ {a.max}</span>
-                          <span>{sc[a.id] === undefined ? '—' : `${fmt(pct(sc[a.id], a.max))}%`}</span>
-                        </div>
-                      ))}
+            <h3>Scores — {student.name}</h3>
+            {result.periods
+              .find((r) => r.period.id === period.id)
+              .rows.filter((r) => r.items.length > 0)
+              .map(({ comp, items, percent }) => {
+                const got = items.reduce((s, a) => s + (Number(sc[a.id]) || 0), 0)
+                const max = items.filter((a) => sc[a.id] !== undefined).reduce((s, a) => s + a.max, 0)
+                return (
+                  <div key={comp.id} className="gc-group">
+                    <div className="gc-group-head">
+                      <b>{comp.label}</b>
+                      <span>
+                        {percent === null ? 'Not graded' : comp.mode === 'points' ? `${got} / ${max} (${fmt(percent)}%)` : `${fmt(percent)}%`}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )
-            })}
-            {data.activities.every((a) => !comps.some((c) => c.id === a.component)) && (
-              <p className="gc-empty">Add items on the left first.</p>
-            )}
+                    {groupItems(items).map(([group, list]) => (
+                      <div key={group}>
+                        {group && <div className="gc-sub">{group}</div>}
+                        {list.map((a) => (
+                          <div key={a.id} className="gc-row">
+                            <span>{a.name}</span>
+                            <input type="number" min="0" max={a.max} value={sc[a.id] ?? ''} onChange={(e) => setScore(a.id, e.target.value, a.max)} />
+                            <span>/ {a.max}</span>
+                            <span>{sc[a.id] === undefined ? '—' : `${fmt(pct(sc[a.id], a.max))}%`}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )
+              })}
+            {!hasItems && <p className="gc-empty">Add items on the left first.</p>}
+            <p className="gc-hint">Leave a score empty if it is not graded yet. It will not count as zero.</p>
             <label className="gc-inline gc-extra">
               Additional points
-              <input
-                type="number"
-                step="0.1"
-                value={data.extra[studentId] ?? ''}
-                onChange={(e) => setExtra(e.target.value)}
-              />
+              <input type="number" step="0.1" value={book.extra[studentId] ?? ''} onChange={(e) => setExtra(e.target.value)} />
             </label>
           </section>
         </div>
@@ -503,36 +463,38 @@ function GradeComputationTab({ course, roster }) {
               {rows.map(({ comp, percent }) => (
                 <tr key={comp.id}>
                   <td>{comp.label}</td>
-                  <td>
-                    {fmt(percent)} × {comp.weight}%
-                  </td>
-                  <td>{fmt((percent * comp.weight) / 100)}%</td>
+                  <td>{percent === null ? 'not graded yet' : `${fmt(percent)} × ${comp.weight}%`}</td>
+                  <td>{percent === null ? '—' : `${fmt((percent * comp.weight) / 100)}%`}</td>
                 </tr>
               ))}
               <tr className="total">
                 <td colSpan="2">{p.label} Grade</td>
-                <td>{fmt(grade)}%</td>
+                <td>{grade === null ? '—' : `${fmt(grade)}%`}</td>
               </tr>
             </tbody>
           </table>
         ))}
 
+        {!result.weightsOk && <p className="gc-warn">Period weights add up to {periodsTotal}%, not 100%. Fix this in "Edit computation".</p>}
+
         <div className="gc-final">
           <div>
-            <small>
-              Overall: {result.periods.map((r) => `${fmt(r.grade)} × ${r.period.weight}%`).join(' + ')}
-            </small>
-            <div className="gc-overall">{fmt(result.overall)}%</div>
-            <small>
-              × {config.scale.factor} {result.extra ? `+ ${result.extra} additional` : ''} = {result.raw.toFixed(4)}
-            </small>
+            <small>Overall: {result.periods.filter((r) => r.grade !== null).map((r) => `${fmt(r.grade)} × ${r.period.weight}%`).join(' + ') || '—'}</small>
+            <div className="gc-overall">{result.overall === null ? '—' : `${fmt(result.overall)}%`}</div>
+            {result.raw !== null && (
+              <small>
+                × {config.scale.factor} {result.extra ? `+ ${result.extra} additional` : ''} = {result.raw.toFixed(4)}
+              </small>
+            )}
           </div>
           <div className="gc-official">
             <small>OFFICIAL GRADE (TRANSMUTED)</small>
-            <div className={`gc-big ${result.passed ? 'pass' : 'fail'}`}>{result.official.toFixed(1)}</div>
-            <span className={`gc-badge ${result.passed ? 'pass' : 'fail'}`}>
-              {result.passed ? 'PASSED' : 'FAILED'}
-            </span>
+            <div className={`gc-big ${result.passed ? 'pass' : 'fail'}`}>{result.official === null ? '—' : result.official.toFixed(1)}</div>
+            {result.official !== null && (
+              <span className={`gc-badge ${result.passed ? 'pass' : 'fail'}`}>
+                {result.complete ? (result.passed ? 'PASSED' : 'FAILED') : result.passed ? 'ON TRACK' : 'AT RISK'}
+              </span>
+            )}
           </div>
         </div>
       </section>
