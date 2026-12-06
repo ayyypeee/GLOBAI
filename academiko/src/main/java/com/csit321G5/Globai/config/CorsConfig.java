@@ -14,7 +14,8 @@ public class CorsConfig implements WebMvcConfigurer {
                         "http://localhost:*",
                         "http://127.0.0.1:*",
                         "http://192.168.*.*:*",
-                        "http://10.*.*.*:*")
+                        "http://10.*.*.*:*",
+                        "https://0r2gvs7j-5173.asse.devtunnels.ms")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS");
     }
 }
