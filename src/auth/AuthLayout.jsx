@@ -1,3 +1,4 @@
+
 const svgProps = {
   width: 18,
   height: 18,
@@ -91,47 +92,91 @@ function QuizIcon() {
   )
 }
 
+// Uses the existing logo from public/LOGO.png
 export function BrandMark({ size = 44 }) {
   return (
     <span className="au-logo" style={{ width: size, height: size }}>
-      <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 32 32" fill="none">
-        <path d="M16 3 3 10l13 7 13-7z" fill="#60A5FA" />
-        <circle cx="16" cy="21" r="6" fill="#38BDF8" />
-      </svg>
+      <img
+        src="/LOGO.png"
+        alt="Academiko"
+        width={size * 0.62}
+        height={size * 0.62}
+        style={{ objectFit: 'contain' }}
+      />
     </span>
   )
 }
 
 const DEFAULT_ROLES = ['Student', 'Teacher']
 
-export function RoleToggle({ role, onChange, roles = DEFAULT_ROLES }) {
-  const index = roles.indexOf(role)
+function StudentIcon() {
   return (
-    <div className="au-seg" role="tablist" style={{ gridTemplateColumns: `repeat(${roles.length}, 1fr)` }}>
-      <span
-        className="au-seg-pill"
-        style={{
-          width: `calc((100% - 8px) / ${roles.length})`,
-          transform: `translateX(${index * 100}%)`,
-        }}
-      />
+    <svg {...svgProps}>
+      <path d="M22 10 12 5 2 10l10 5 10-5z" />
+      <path d="M6 12v5c3 2 9 2 12 0v-5" />
+    </svg>
+  )
+}
+
+function TeacherIcon() {
+  return (
+    <svg {...svgProps}>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </svg>
+  )
+}
+
+const ROLE_INFO = {
+  Student: {
+    icon: <StudentIcon />,
+    text: 'View your grades, attendance, and quizzes.',
+  },
+  Teacher: {
+    icon: <TeacherIcon />,
+    text: 'Manage classes, grades, and attendance.',
+  },
+}
+
+export function RoleToggle({ role, onChange, roles = DEFAULT_ROLES }) {
+  return (
+    <div
+      className="au-roles"
+      role="tablist"
+      style={{ gridTemplateColumns: `repeat(${roles.length}, 1fr)` }}
+    >
       {roles.map((item) => (
         <button
           key={item}
           type="button"
           role="tab"
           aria-selected={role === item}
-          className={role === item ? 'au-seg-btn active' : 'au-seg-btn'}
+          className={role === item ? 'au-role active' : 'au-role'}
           onClick={() => onChange(item)}
         >
-          {item}
+          <span className="au-role-icon">{ROLE_INFO[item]?.icon}</span>
+          <strong>{item}</strong>
+          {ROLE_INFO[item] && (
+            <span className="au-role-text">
+              {ROLE_INFO[item].text}
+            </span>
+          )}
         </button>
       ))}
     </div>
   )
 }
 
-export function AuthField({ label, icon, type, value, placeholder, onChange, trailing, autoComplete }) {
+export function AuthField({
+  label,
+  icon,
+  type,
+  value,
+  placeholder,
+  onChange,
+  trailing,
+  autoComplete,
+}) {
   return (
     <div className="au-field">
       <label className="au-label">{label}</label>
@@ -145,7 +190,9 @@ export function AuthField({ label, icon, type, value, placeholder, onChange, tra
           autoComplete={autoComplete}
           onChange={(e) => onChange(e.target.value)}
         />
-        {trailing && <span className="au-input-trailing">{trailing}</span>}
+        {trailing && (
+          <span className="au-input-trailing">{trailing}</span>
+        )}
       </div>
     </div>
   )
@@ -168,7 +215,8 @@ function AuthLayout({ children }) {
 
           <div className="au-hero">
             <h2 className="au-tagline">
-              Grades, attendance, and quizzes <span className="au-grad-text">in one place</span>
+              Grades, attendance, and quizzes{' '}
+              <span className="au-grad-text">in one place</span>
             </h2>
 
             <ul className="au-features">
@@ -179,6 +227,7 @@ function AuthLayout({ children }) {
                   <p>Partial grades and trends, updated in real time.</p>
                 </div>
               </li>
+
               <li>
                 <span className="au-chip"><CalendarIcon /></span>
                 <div>
@@ -186,6 +235,7 @@ function AuthLayout({ children }) {
                   <p>Presence, late records, and rates at a glance.</p>
                 </div>
               </li>
+
               <li>
                 <span className="au-chip"><QuizIcon /></span>
                 <div>
@@ -205,6 +255,7 @@ function AuthLayout({ children }) {
                     <p>Register with your name, username, and email.</p>
                   </div>
                 </li>
+
                 <li>
                   <span className="au-step-num">2</span>
                   <div>
@@ -212,6 +263,7 @@ function AuthLayout({ children }) {
                     <p>Pick your role to open your portal.</p>
                   </div>
                 </li>
+
                 <li>
                   <span className="au-step-num">3</span>
                   <div>
