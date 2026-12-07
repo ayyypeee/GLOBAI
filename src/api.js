@@ -98,3 +98,12 @@ export const gradebook = {
   save: (code, body) => send('PUT', `/gradebook/api/saveGradebook/${enc(code)}`, body),
   forStudent: (userid, code) => read(`/gradebook/api/getStudentGradebook/${userid}/${enc(code)}`),
 }
+export const quizBank = {
+  get: (code) => read(`/quizbank/api/getBank/${enc(code)}`),
+  saveQuizzes: (code, quizzes) => send('PUT', `/quizbank/api/saveQuizzes/${enc(code)}`, { quizzes }),
+  saveAttempt: (code, attempt) => send('PUT', `/quizbank/api/saveAttempt/${enc(code)}`, attempt),
+  deleteAttempt: (code, id) => remove(`/quizbank/api/deleteAttempt/${enc(code)}/${enc(id)}`),
+  forStudent: (userid, code) => read(`/quizbank/api/getStudentBank/${userid}/${enc(code)}`),
+  saveStudentAttempt: (userid, code, attempt) =>
+    send('PUT', `/quizbank/api/saveStudentAttempt/${userid}/${enc(code)}`, attempt),
+}
