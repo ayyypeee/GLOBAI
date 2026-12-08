@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { login } from '../api'
+import { login, setToken } from '../api'
 import AuthLayout, {
   AuthField,
   RoleToggle,
@@ -10,7 +10,7 @@ import AuthLayout, {
   CheckIcon,
 } from './AuthLayout'
 
-function AuthLogin({ notice, onLoginSuccess, onGoRegister }) {
+function AuthLogin({ notice, onLoginSuccess, onGoRegister, onGoAdmin }) {
   const [role, setRole] = useState('Student')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -30,6 +30,7 @@ function AuthLogin({ notice, onLoginSuccess, onGoRegister }) {
     try {
       const user = await login(username.trim(), password)
       if (user.role !== role.toUpperCase()) {
+        setToken(null)
         throw new Error(`This is not a ${role.toLowerCase()} account.`)
       }
       onLoginSuccess(user)
@@ -120,6 +121,19 @@ function AuthLogin({ notice, onLoginSuccess, onGoRegister }) {
             }}
           >
             Register here
+          </a>
+        </p>
+        <p className="au-footer-text au-footer-admin">
+          Are you the administrator?{' '}
+          <a
+            href="#"
+            className="au-link"
+            onClick={(e) => {
+              e.preventDefault()
+              onGoAdmin()
+            }}
+          >
+            Login as admin
           </a>
         </p>
       </div>

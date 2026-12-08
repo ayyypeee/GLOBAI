@@ -1,13 +1,4 @@
-/* =========================================================
-   assessments.css  (teacher builder/results + student quiz pages)
-   1. Tokens          6. Builder
-   2. Page + header   7. Results table + review
-   3. Buttons         8. Student: taking a quiz
-   4. Pills + badges  9. Student: result + review
-   5. Quiz cards     10. Responsive
-   ========================================================= */
 
-/* ---------- 1. Tokens ---------- */
 :root {
   --as-navy: #1e3a8a;
   --as-blue: #2563eb;

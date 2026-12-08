@@ -1,5 +1,7 @@
 package com.csit321G5.Globai.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.Column;
@@ -8,6 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 @Entity
 @Table(name = "tbluser")
@@ -24,11 +27,20 @@ public class UserEntity {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
-    private String role;      // STUDENT or TEACHER
+    private String role;      // STUDENT, TEACHER or ADMIN
     private String fullname;
 
     @Column(unique = true)
     private String email;
+
+    // PENDING until the admin approves the registration; APPROVED or REJECTED afterwards.
+    // Accounts created before this column existed have no status and count as approved.
+    private String status;
+
+    // only filled in on the login response, never stored
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String token;
 
     public UserEntity() {
     }
@@ -57,4 +69,13 @@ public class UserEntity {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public String getToken() { return token; }
+    public void setToken(String token) { this.token = token; }
+
+    @JsonIgnore
+    public boolean isApproved() { return status == null || "APPROVED".equals(status); }
 }

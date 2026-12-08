@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.csit321G5.Globai.entity.NotificationEntity;
+import com.csit321G5.Globai.security.Access;
 import com.csit321G5.Globai.service.NotificationService;
 
 @RestController
@@ -17,15 +18,22 @@ import com.csit321G5.Globai.service.NotificationService;
 public class NotificationController {
 
     @Autowired
+    Access access;
+
+    @Autowired
     NotificationService nserv;
 
     @GetMapping("/getNotifications/{userid}/{code}")
     public List<NotificationEntity> getNotifications(@PathVariable int userid, @PathVariable String code) {
+        access.student();
+        access.self(userid);
         return nserv.getNotifications(userid, code);
     }
 
     @PutMapping("/markAllSeen/{userid}/{code}")
     public List<NotificationEntity> markAllSeen(@PathVariable int userid, @PathVariable String code) {
+        access.student();
+        access.self(userid);
         return nserv.markAllSeen(userid, code);
     }
 }

@@ -18,6 +18,7 @@ import com.csit321G5.Globai.repository.EnrollmentRepository;
 import com.csit321G5.Globai.repository.StudentRepository;
 import com.csit321G5.Globai.repository.TeacherRepository;
 import com.csit321G5.Globai.repository.UserRepository;
+import com.csit321G5.Globai.security.TokenService;
 
 @Service
 public class UserService {
@@ -38,6 +39,9 @@ public class UserService {
 
     @Autowired
     EnrollmentRepository erepo;
+
+    @Autowired
+    TokenService tokens;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
@@ -71,7 +75,10 @@ public class UserService {
             throw ApiError.conflict("Email is already registered.");
         }
 
-        UserEntity user = urepo.save(new UserEntity(username, encoder.encode(password), role, fullname, email));
+        // new accounts wait for the admin to approve them before they can log in
+        UserEntity newUser = new UserEntity(username, encoder.encode(password), role, fullname, email);
+        newUser.setStatus("PENDING");
+        UserEntity user = urepo.save(newUser);
 
         if ("STUDENT".equals(role)) {
             StudentEntity student = new StudentEntity();
@@ -89,15 +96,22 @@ public class UserService {
     }
 
     public UserEntity login(String username, String password) {
-    UserEntity user = urepo.findByUsername(clean(username));
-    if (user == null) {
-        throw ApiError.unauthorized("Incorrect username.");
+        UserEntity user = urepo.findByUsername(clean(username));
+        if (user == null) {
+            throw ApiError.unauthorized("Incorrect username.");
+        }
+        if (password == null || !encoder.matches(password, user.getPassword())) {
+            throw ApiError.unauthorized("Incorrect password.");
+        }
+        if ("PENDING".equals(user.getStatus())) {
+            throw ApiError.forbidden("Your account is still waiting for the admin's approval.");
+        }
+        if ("REJECTED".equals(user.getStatus())) {
+            throw ApiError.forbidden("Your registration was not approved. Please contact the admin.");
+        }
+        user.setToken(tokens.issue(user.getUserid()));
+        return user;
     }
-    if (password == null || !encoder.matches(password, user.getPassword())) {
-        throw ApiError.unauthorized("Incorrect password.");
-    }
-    return user;
-}
 
     public List<UserEntity> getAllUsers() {
         return urepo.findAll();
@@ -124,6 +138,9 @@ public class UserService {
     @Transactional
     public String deleteUser(int id) {
         UserEntity user = find(id);
+        if ("ADMIN".equals(user.getRole())) {
+            throw ApiError.badRequest("The admin account cannot be deleted.");
+        }
         srepo.findByUser_Userid(id).ifPresent(student -> {
             erepo.deleteByStudent_Studentid(student.getStudentid());
             srepo.delete(student);

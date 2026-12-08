@@ -56,7 +56,7 @@ function AuthRegister({ onBack, onRegistered }) {
         yearlevel: isStudent ? Number(yearlevel) : null,
         department: isStudent ? null : department.trim(),
       })
-      onRegistered('Registration successful! You can now log in.')
+      onRegistered('Registration submitted! The admin must approve your account before you can log in.')
     } catch (err) {
       setError(err.message)
     } finally {

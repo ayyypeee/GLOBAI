@@ -16,6 +16,10 @@ public final class ApiError {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, message);
     }
 
+    public static ResponseStatusException forbidden(String message) {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+    }
+
     public static ResponseStatusException notFound(String message) {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, message);
     }

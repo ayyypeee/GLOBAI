@@ -517,3 +517,6 @@
     transition: none !important;
   }
 }
+.auth-portal .au-footer-admin {
+  margin-top: 8px;
+}

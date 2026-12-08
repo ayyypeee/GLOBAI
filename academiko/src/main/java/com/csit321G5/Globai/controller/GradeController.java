@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.csit321G5.Globai.dto.GradeRequest;
 import com.csit321G5.Globai.entity.GradeEntity;
+import com.csit321G5.Globai.security.Access;
 import com.csit321G5.Globai.service.GradeService;
 
 @RestController
@@ -19,20 +20,27 @@ import com.csit321G5.Globai.service.GradeService;
 public class GradeController {
 
     @Autowired
+    Access access;
+
+    @Autowired
     GradeService gserv;
 
     @PostMapping("/saveGrade")
     public GradeEntity saveGrade(@RequestBody GradeRequest request) {
+        access.teacherOwnsEnrollment(request.enrollmentid());
         return gserv.saveGrade(request);
     }
 
     @GetMapping("/getGradesByCourse/{code}")
     public List<GradeEntity> getGradesByCourse(@PathVariable String code) {
+        access.teacherOwnsCourse(code);
         return gserv.getGradesByCourse(code);
     }
 
     @GetMapping("/getGradesByStudent/{userid}/{code}")
     public List<GradeEntity> getGradesByStudent(@PathVariable int userid, @PathVariable String code) {
+        access.student();
+        access.self(userid);
         return gserv.getGradesByStudent(userid, code);
     }
 }

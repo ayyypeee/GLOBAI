@@ -15,12 +15,44 @@ function fallbackMessage(status) {
   return 'Something went wrong. Please try again.'
 }
 
+const TOKEN_KEY = 'globai-token'
+let onUnauthorized = null
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    return
+  }
+}
+
+// called when the server says the saved login is missing or expired
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler
+}
+
+const PUBLIC_PATHS = ['/user/api/login', '/user/api/postNewUser']
+
 async function request(path, options = {}) {
+  const token = getToken()
+  const headers = { ...(options.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }
   let res
   try {
-    res = await fetch(`${BASE}${path}`, options)
+    res = await fetch(`${BASE}${path}`, { ...options, headers })
   } catch {
     throw new ApiError('Cannot reach the server. Is the backend running?', 0)
+  }
+  if (res.status === 401 && token && !PUBLIC_PATHS.includes(path) && onUnauthorized) {
+    onUnauthorized()
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
@@ -49,7 +81,11 @@ function remove(path) {
 
 const enc = encodeURIComponent
 
-export const login = (username, password) => send('POST', '/user/api/login', { username, password })
+export const login = (username, password) =>
+  send('POST', '/user/api/login', { username, password }).then(({ token, ...user }) => {
+    setToken(token)
+    return user
+  })
 
 export const register = (user) => send('POST', '/user/api/postNewUser', user)
 
@@ -116,4 +152,10 @@ export const quizBank = {
   forStudent: (userid, code) => read(`/quizbank/api/getStudentBank/${userid}/${enc(code)}`),
   saveStudentAttempt: (userid, code, attempt) =>
     send('PUT', `/quizbank/api/saveStudentAttempt/${userid}/${enc(code)}`, attempt),
+}
+
+export const admin = {
+  registrations: () => read('/admin/api/getRegistrations'),
+  approve: (id) => send('PUT', `/admin/api/approveUser/${id}`),
+  reject: (id) => send('PUT', `/admin/api/rejectUser/${id}`),
 }
