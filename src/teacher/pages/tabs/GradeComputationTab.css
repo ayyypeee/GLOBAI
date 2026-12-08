@@ -11,6 +11,7 @@
    8. Computation tables
    9. Final grade box
    10. Status colors
+   11. Student picker (searchable)
    ========================================================= */
 
 
@@ -355,3 +356,21 @@
 
 .gc-badge.pass { background: #15803d; }
 .gc-badge.fail { background: #b91c1c; }
+
+
+/* ---------- 11. Student picker (searchable) ---------- */
+.gc-picker { display: inline-flex; align-items: center; gap: 6px; }
+.gc-picker-main { position: relative; }
+.gc-picker-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 230px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; color: #0f172a; cursor: pointer; text-align: left; }
+.gc-picker-btn:hover { border-color: #1d4ed8; }
+.gc-picker-btn i { font-style: normal; font-size: 11px; color: #64748b; }
+.gc-picker-step { width: 30px; height: 32px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-size: 18px; line-height: 1; color: #1d4ed8; cursor: pointer; }
+.gc-picker-step:disabled { color: #cbd5e1; cursor: not-allowed; }
+.gc-picker-pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 100%; min-width: 260px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16); overflow: hidden; }
+.gc-picker-search { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-bottom: 1px solid #e2e8f0; font: inherit; font-size: 13px; outline: none; }
+.gc-picker-list { list-style: none; margin: 0; padding: 4px; max-height: 240px; overflow-y: auto; }
+.gc-picker-item { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.gc-picker-item.active { background: #eff6ff; }
+.gc-picker-item.current { font-weight: 700; color: #1d4ed8; }
+.gc-picker-empty { padding: 12px 10px; font-size: 13px; color: #94a3b8; }
+.gc-picker-foot { padding: 6px 12px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b; background: #f8fafc; }

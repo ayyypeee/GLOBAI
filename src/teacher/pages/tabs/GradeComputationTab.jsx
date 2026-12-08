@@ -5,6 +5,126 @@ import './GradeComputationTab.css'
 
 const SAVE_DELAY = 700
 
+// Searchable student selector: type a name to filter, use the arrow keys + Enter, or click.
+function StudentPicker({ students, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const box = useRef(null)
+  const input = useRef(null)
+  const list = useRef(null)
+
+  const index = students.findIndex((s) => s.id === value)
+  const selected = students[index]
+
+  const matches = useMemo(() => {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    return students.filter((s) => words.every((w) => s.name.toLowerCase().includes(w)))
+  }, [students, query])
+
+  // close when clicking anywhere outside
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => {
+      if (!box.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  useEffect(() => {
+    if (open) input.current?.focus()
+  }, [open])
+
+  // keep the highlighted row visible while moving with the arrow keys
+  useEffect(() => {
+    list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
+
+  const openPicker = () => {
+    setQuery('')
+    setActive(Math.max(0, index))
+    setOpen(true)
+  }
+
+  const pick = (s) => {
+    onChange(s.id)
+    setOpen(false)
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActive((i) => Math.min(i + 1, matches.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (matches[active]) pick(matches[active])
+    } else if (e.key === 'Escape') {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div className="gc-picker" ref={box}>
+      <div className="gc-picker-main">
+        <button
+          type="button"
+          className="gc-picker-btn"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => (open ? setOpen(false) : openPicker())}
+        >
+          <span>{selected?.name || 'Select student'}</span>
+          <i aria-hidden="true">▾</i>
+        </button>
+
+        {open && (
+          <div className="gc-picker-pop">
+            <input
+              ref={input}
+              type="search"
+              className="gc-picker-search"
+              placeholder="Search student name..."
+              aria-label="Search student"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActive(0)
+              }}
+              onKeyDown={onKeyDown}
+            />
+            <ul className="gc-picker-list" role="listbox" ref={list}>
+              {matches.map((s, i) => (
+                <li
+                  key={s.id}
+                  role="option"
+                  aria-selected={s.id === value}
+                  data-i={i}
+                  className={`gc-picker-item${i === active ? ' active' : ''}${s.id === value ? ' current' : ''}`}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    pick(s)
+                  }}
+                >
+                  {s.name}
+                </li>
+              ))}
+              {matches.length === 0 && <li className="gc-picker-empty">No student found</li>}
+            </ul>
+            <div className="gc-picker-foot">
+              {matches.length} of {students.length} students
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // remove items (and every student's score for them)
 function dropActivities(book, ids) {
   if (ids.length === 0) return book
@@ -223,16 +343,10 @@ function GradeComputationTab({ course, roster, focus, onFocusUsed }) {
     <div className="gc">
       <div className="gc-top">
         <span className="gc-chip">Current Passing Score: {config.passing}%</span>
-        <label className="gc-inline">
+        <div className="gc-inline">
           Student
-          <select value={studentId} onChange={(e) => setPickedId(e.target.value)}>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <StudentPicker students={students} value={studentId} onChange={setPickedId} />
+        </div>
         <button type="button" className="gc-btn-ghost" onClick={() => setShowSettings(!showSettings)}>
           {showSettings ? 'Close computation settings' : 'Edit computation'}
         </button>
