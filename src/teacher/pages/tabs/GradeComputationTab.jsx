@@ -1,20 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { gradebook } from '../../../api'
-import { EMPTY_BOOK, computeGrade, fmt, groupItems, pct, uid } from '../../../shared/gradebook'
+import { EMPTY_BOOK, computeGrade, fmt, groupItems, normalizeBook, pct, uid } from '../../../shared/gradebook'
 import './GradeComputationTab.css'
 
 const SAVE_DELAY = 700
-
-// fill in anything missing so old or partial data can never crash the page
-function normalize(raw) {
-  const book = raw && raw.config ? raw : EMPTY_BOOK
-  return {
-    config: book.config,
-    activities: Array.isArray(book.activities) ? book.activities : [],
-    scores: book.scores && typeof book.scores === 'object' ? book.scores : {},
-    extra: book.extra && typeof book.extra === 'object' ? book.extra : {},
-  }
-}
 
 // remove items (and every student's score for them)
 function dropActivities(book, ids) {
@@ -26,15 +15,22 @@ function dropActivities(book, ids) {
   return { ...book, scores, activities: book.activities.filter((a) => !ids.includes(a.id)) }
 }
 
-function GradeComputationTab({ course, roster }) {
+// focus: { enrollmentid, periodId } opens the tab on one student (from Students or after recording a quiz)
+function GradeComputationTab({ course, roster, focus, onFocusUsed }) {
   const code = course.coursecode
   const [book, setBook] = useState(null)
   const [status, setStatus] = useState('loading') // loading | saved | saving | error
   const [message, setMessage] = useState('')
-  const [studentId, setStudentId] = useState('')
-  const [periodId, setPeriodId] = useState('')
+  const [pickedId, setPickedId] = useState(focus?.enrollmentid ? String(focus.enrollmentid) : '')
+  const [periodId, setPeriodId] = useState(focus?.periodId || '')
   const [showSettings, setShowSettings] = useState(false)
   const [form, setForm] = useState({ component: '', group: '', name: '', score: '', max: '' })
+
+  // the focus only applies to the first open, so coming back later does not jump to an old student
+  useEffect(() => {
+    if (focus && onFocusUsed) onFocusUsed()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const bookRef = useRef(null)
   const timer = useRef(null)
@@ -75,7 +71,7 @@ function GradeComputationTab({ course, roster }) {
             start = null
           }
         }
-        bookRef.current = normalize(start)
+        bookRef.current = normalizeBook(start)
         setBook(bookRef.current)
         setStatus('saved')
         if (dirty.current) timer.current = setTimeout(flush, 0)
@@ -109,9 +105,8 @@ function GradeComputationTab({ course, roster }) {
     [roster],
   )
 
-  useEffect(() => {
-    if (students.length && !students.some((s) => s.id === studentId)) setStudentId(students[0].id)
-  }, [students, studentId])
+  // fall back to the first student when nobody is picked or the picked student left the class
+  const studentId = students.some((s) => s.id === pickedId) ? pickedId : (students[0]?.id ?? '')
 
   const config = book?.config
   const sc = useMemo(() => book?.scores[studentId] || {}, [book, studentId])
@@ -230,7 +225,7 @@ function GradeComputationTab({ course, roster }) {
         <span className="gc-chip">Current Passing Score: {config.passing}%</span>
         <label className="gc-inline">
           Student
-          <select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+          <select value={studentId} onChange={(e) => setPickedId(e.target.value)}>
             {students.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}

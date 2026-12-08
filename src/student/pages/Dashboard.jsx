@@ -68,7 +68,6 @@ function Dashboard({ user, course, notes, onNavigate }) {
           <h1 className="sp-hero-title">
             {greeting}, {firstName}!
           </h1>
-          <p className="sp-hero-sub">Here’s your overview for {course.title}.</p>
         </div>
         <span className="sp-hero-chip">{todayText}</span>
       </section>

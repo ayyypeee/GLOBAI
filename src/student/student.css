@@ -405,11 +405,6 @@
   font-weight: 800;
   letter-spacing: -0.03em;
 }
-.sp-hero-sub {
-  margin: 0;
-  font-size: 14.5px;
-  color: rgba(226, 232, 255, 0.85);
-}
 .sp-hero-chip {
   flex: none;
   padding: 8px 14px;
@@ -816,34 +811,6 @@
 }
 
 /* coming soon */
-.sp-soon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 72px 24px;
-  text-align: center;
-}
-.sp-soon-icon {
-  width: 60px;
-  height: 60px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 16px;
-  border-radius: 18px;
-  color: var(--sp-navy);
-  background: #e8efff;
-}
-.sp-soon-title {
-  margin: 0 0 6px;
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--sp-navy);
-}
-.sp-soon-text {
-  margin: 0;
-  color: var(--sp-muted);
-}
-
 .sp-overlay {
   display: none;
 }

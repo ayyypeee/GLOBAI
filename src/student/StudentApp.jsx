@@ -47,12 +47,6 @@ const ICONS = {
     </>
   ),
   message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
-  chart: (
-    <>
-      <path d="M3 3v18h18" />
-      <path d="m7 15 4-4 3 3 5-6" />
-    </>
-  ),
   logout: (
     <>
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -93,22 +87,7 @@ const NAV = [
   { key: 'attendance', label: 'Attendance', icon: 'calendar' },
   { key: 'quizzes', label: 'Quizzes', icon: 'file' },
   { key: 'concerns', label: 'Grade Concerns', icon: 'message' },
-  { key: 'reports', label: 'Reports', icon: 'chart' },
 ]
-
-function ComingSoon({ title }) {
-  return (
-    <div className="sp-page">
-      <div className="sp-card sp-soon">
-        <div className="sp-soon-icon">
-          <Icon name="grid" size={26} />
-        </div>
-        <h2 className="sp-soon-title">{title}</h2>
-        <p className="sp-soon-text">This page is coming soon.</p>
-      </div>
-    </div>
-  )
-}
 
 function StudentApp({ user, onLogout }) {
   const [active, setActive] = usePersisted(`globai-student-tab-${user?.userid}`, 'dashboard')
@@ -122,8 +101,7 @@ function StudentApp({ user, onLogout }) {
   const course = stored && stored.coursecode ? stored : null
   const code = course?.coursecode
 
-  // notifications no longer have their own page, so an old saved tab opens the dashboard
-  const view = active === 'notifications' ? 'dashboard' : active
+  const view = NAV.some((item) => item.key === active) ? active : 'dashboard'
 
   const loadNotes = useCallback(
     () => (code ? notifications.byUser(user.userid, code) : Promise.resolve([])),
@@ -299,7 +277,6 @@ function StudentApp({ user, onLogout }) {
           {view === 'attendance' && <Attendance user={user} course={course} />}
           {view === 'quizzes' && <Quizzes user={user} course={course} />}
           {view === 'concerns' && <Concerns user={user} course={course} />}
-          {view === 'reports' && <ComingSoon title="Reports" />}
         </main>
       </div>
     </div>

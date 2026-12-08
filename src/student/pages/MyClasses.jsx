@@ -183,7 +183,6 @@ function MyClasses({ user, onOpen, onLogout }) {
             <h1>
               {greeting}, {firstName}!
             </h1>
-            <p>Pick a class to see your grades, attendance, and quizzes.</p>
             <div className="mc-stats">
               <span className="mc-stat">
                 <strong>{loading ? '–' : items.length}</strong> {items.length === 1 ? 'class' : 'classes'}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { enrollments } from '../../../api'
 import { Alert, Confirm, Empty } from '../../../shared/ui'
 import { detail, formatDate, lastFirst } from '../../../shared/format'
+import StudentGrades from './StudentGrades'
 
 function initialsOf(name) {
   const words = (name || '').trim().split(/\s+/).filter(Boolean)
@@ -10,9 +11,10 @@ function initialsOf(name) {
   return (words[0][0] + words[words.length - 1][0]).toUpperCase()
 }
 
-function StudentsTab({ course, roster, onChanged }) {
+function StudentsTab({ course, roster, onChanged, onEditGrades }) {
   const [query, setQuery] = useState('')
   const [pending, setPending] = useState(null)
+  const [viewing, setViewing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -67,13 +69,23 @@ function StudentsTab({ course, roster, onChanged }) {
                   {r.dateenrolled ? ` · Joined ${formatDate(r.dateenrolled)}` : ''}
                 </span>
               </div>
-              <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setPending(r)}>
-                Remove
-              </button>
+              <div className="tp-st-actions">
+                <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setViewing(r)}>
+                  View
+                </button>
+                <button type="button" className="ui-btn ui-btn-sm" onClick={() => onEditGrades(r)}>
+                  Edit grades
+                </button>
+                <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setPending(r)}>
+                  Remove
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       )}
+
+      {viewing && <StudentGrades course={course} enrollment={viewing} onClose={() => setViewing(null)} />}
 
       {pending && (
         <Confirm

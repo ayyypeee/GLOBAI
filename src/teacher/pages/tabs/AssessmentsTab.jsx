@@ -7,7 +7,7 @@ import QuizBuilder from './QuizBuilder'
 import QuizResults from './QuizResults'
 import '../../../shared/assessments.css'
 
-function AssessmentsTab({ course, roster }) {
+function AssessmentsTab({ course, roster, onGo }) {
   const [bank, update, sync] = useQuizBank(course.coursecode)
   const [view, setView] = useState({ name: 'list' })
   const [pending, setPending] = useState(null)
@@ -80,6 +80,8 @@ function AssessmentsTab({ course, roster }) {
         update={update}
         onBack={() => setView({ name: 'list' })}
         onEdit={() => setView({ name: 'build', id: quiz.id })}
+        course={course}
+        onGo={onGo}
       />
     )
   }
@@ -126,7 +128,7 @@ function AssessmentsTab({ course, roster }) {
                 </div>
                 <h3>{q.title || 'Untitled quiz'}</h3>
                 <div className="as-quiz-meta">
-                  <span>{q.questions.length} questions</span>
+                  <span>{q.questions.length} {q.questions.length === 1 ? 'question' : 'questions'}</span>
                   <span>{fmt(total)} pts</span>
                   <span>{q.dueDate ? `Due ${formatDate(q.dueDate)}` : 'No due date'}</span>
                   {q.timeLimit > 0 && <span>{q.timeLimit} min</span>}

@@ -23,7 +23,6 @@ function Attendance({ user, course }) {
     <div className="sp-page">
       <div className="sp-head">
         <h1>Attendance</h1>
-        <p>{course.title}. Late counts as attended.</p>
       </div>
 
       {error && <div className="sp-alert">{error}</div>}

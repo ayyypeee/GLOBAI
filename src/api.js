@@ -7,6 +7,14 @@ export class ApiError extends Error {
   }
 }
 
+function fallbackMessage(status) {
+  if (status === 401) return 'Incorrect username or password.'
+  if (status === 403) return 'You are not allowed to do that.'
+  if (status === 404) return 'We could not find what you asked for.'
+  if (status >= 500) return 'The server had a problem. Please try again in a moment.'
+  return 'Something went wrong. Please try again.'
+}
+
 async function request(path, options = {}) {
   let res
   try {
@@ -16,7 +24,9 @@ async function request(path, options = {}) {
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new ApiError(data.message || 'Something went wrong.', res.status)
+    // the backend sends "message"; "detail" and "error" are fallbacks for framework error bodies
+    const text = data.message || data.detail || (typeof data.error === 'string' && data.status !== undefined ? '' : data.error)
+    throw new ApiError(text || fallbackMessage(res.status), res.status)
   }
   return res
 }

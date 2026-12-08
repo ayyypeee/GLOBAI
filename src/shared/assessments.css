@@ -205,3 +205,5 @@
   .as-kv { grid-template-columns: 1fr; }
   .as-question { padding: 16px; }
 }
+.as-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.as-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }

@@ -89,12 +89,15 @@ public class UserService {
     }
 
     public UserEntity login(String username, String password) {
-        UserEntity user = urepo.findByUsername(clean(username));
-        if (user == null || password == null || !encoder.matches(password, user.getPassword())) {
-            throw ApiError.unauthorized("Invalid username or password.");
-        }
-        return user;
+    UserEntity user = urepo.findByUsername(clean(username));
+    if (user == null) {
+        throw ApiError.unauthorized("Incorrect username.");
     }
+    if (password == null || !encoder.matches(password, user.getPassword())) {
+        throw ApiError.unauthorized("Incorrect password.");
+    }
+    return user;
+}
 
     public List<UserEntity> getAllUsers() {
         return urepo.findAll();

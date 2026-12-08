@@ -23,7 +23,8 @@ function App() {
     let cancelled = false
     getUser(userid)
       .then((fresh) => {
-        if (!cancelled) setUser(fresh)
+        // ignore an odd reply instead of silently signing the person out
+        if (!cancelled && fresh && fresh.userid) setUser(fresh)
       })
       .catch((err) => {
         if (!cancelled && err.status === 404) setUser(null)

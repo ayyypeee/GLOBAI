@@ -238,7 +238,7 @@ function Quizzes({ user, course }) {
         </div>
         <h3>{q.title}</h3>
         <div className="as-quiz-meta">
-          <span>{q.questions.length} questions</span>
+          <span>{q.questions.length} {q.questions.length === 1 ? 'question' : 'questions'}</span>
           <span>{fmt(quizTotal(q))} pts</span>
           <span>{q.dueDate ? `Due ${formatDate(q.dueDate)}` : 'No due date'}</span>
           {q.timeLimit > 0 && <span>{q.timeLimit} min</span>}
@@ -272,7 +272,6 @@ function Quizzes({ user, course }) {
         <div className="as-head">
           <div>
             <h2>Quizzes &amp; Exams</h2>
-            <p>{course.title}. New quizzes from your teacher show up here.</p>
           </div>
         </div>
 

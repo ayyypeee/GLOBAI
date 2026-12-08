@@ -39,7 +39,6 @@ function Concerns({ user, course }) {
     <div className="sp-page">
       <div className="sp-head">
         <h1>Grade Concerns</h1>
-        <p>Ask your {course.title} teacher about a grade or attendance record.</p>
       </div>
 
       {error && <div className="sp-alert">{error}</div>}

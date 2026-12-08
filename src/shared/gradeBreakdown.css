@@ -106,36 +106,6 @@
   background: #64748b;
 }
 
-/* ---------- breadcrumb ---------- */
-
-.gb-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  color: #8792a5;
-  font-size: 11px;
-}
-
-.gb-breadcrumb button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--sp-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.gb-breadcrumb button:hover {
-  color: var(--sp-blue);
-}
-
-.gb-breadcrumb strong {
-  color: var(--sp-text);
-  font-weight: 700;
-}
-
 /* ---------- grade summary ---------- */
 
 .gb-overview {

@@ -29,6 +29,61 @@ export const DEFAULT_CONFIG = {
 
 export const EMPTY_BOOK = { config: DEFAULT_CONFIG, activities: [], scores: {}, extra: {} }
 
+// fill in anything missing so old or partial data can never crash a page
+export function normalizeBook(raw) {
+  const book = raw && raw.config ? raw : EMPTY_BOOK
+  return {
+    config: book.config,
+    activities: Array.isArray(book.activities) ? book.activities : [],
+    scores: book.scores && typeof book.scores === 'object' ? book.scores : {},
+    extra: book.extra && typeof book.extra === 'object' ? book.extra : {},
+  }
+}
+
+// Where a recorded quiz goes by default: a "points" component like Class Standing
+// (quizzes) or, for exams, the component whose name mentions the exam.
+export function defaultTarget(config, kind = 'Quiz') {
+  const all = config.periods.flatMap((p) => p.components.map((c) => ({ period: p, comp: c })))
+  if (all.length === 0) return null
+  const isExam = /exam/i.test(kind)
+  const pick =
+    (isExam && all.find((x) => /exam/i.test(x.comp.label) && !/pre/i.test(x.comp.label))) ||
+    all.find((x) => x.comp.mode === 'points' && /standing|quiz|activit/i.test(x.comp.label)) ||
+    all.find((x) => x.comp.mode === 'points') ||
+    all[0]
+  return { periodId: pick.period.id, componentId: pick.comp.id }
+}
+
+// Puts a quiz into the gradebook as one item and fills in the scores.
+// quiz: { id, title, kind } | max: total points | scores: { [enrollmentid]: points }
+// Recording the same quiz again updates its item and the scores instead of adding a second item.
+export function recordQuiz(book, { quiz, max, componentId, scores }) {
+  const comp = book.config.periods.flatMap((p) => p.components).find((c) => c.id === componentId)
+  if (!comp) throw new Error('Pick where this quiz should be recorded.')
+  const found = book.activities.find((a) => a.quizId === quiz.id)
+  const base = {
+    quizId: quiz.id,
+    component: componentId,
+    group: comp.mode === 'points' ? quiz.kind || 'Quiz' : '',
+    name: quiz.title || 'Untitled quiz',
+    max,
+    weight: comp.mode === 'weighted' ? found?.weight || 100 : 0,
+  }
+  const activity = found ? { ...found, ...base, id: found.id } : { ...base, id: uid() }
+  const next = {
+    ...book,
+    activities: found ? book.activities.map((a) => (a.id === found.id ? activity : a)) : [...book.activities, activity],
+    scores: { ...book.scores },
+  }
+  Object.entries(scores).forEach(([enrollmentId, points]) => {
+    next.scores[enrollmentId] = {
+      ...next.scores[enrollmentId],
+      [activity.id]: Math.min(Math.max(Number(points) || 0, 0), max),
+    }
+  })
+  return { book: next, activity, updated: Boolean(found) }
+}
+
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 export const pct = (n, d) => (d > 0 ? (n / d) * 100 : 0)
 export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -123,3 +178,7 @@ export function simulate(config, percents, extra = 0) {
   const t = transmute(overall, config, extra)
   return { periods, overall, raw: t?.raw ?? null, official: t?.official ?? null, passed: overall !== null && overall >= config.passing }
 }
+export const tone = (p) =>
+  !Number.isFinite(p) ? 'gray' : p >= 75 ? 'green' : p >= 60 ? 'amber' : 'red'
+
+export const num = (v) => String(Math.round(v * 100) / 100)

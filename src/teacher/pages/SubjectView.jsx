@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { byLastName } from '../../shared/format'
 import DashboardTab from './tabs/DashboardTab'
 import StudentsTab from './tabs/StudentsTab'
@@ -7,13 +8,13 @@ import AssessmentsTab from './tabs/AssessmentsTab'
 import ConcernsTab from './tabs/ConcernsTab'
 import './tabs/tabs.css'
 
-function ReportsTab({ course, roster }) {
-  const reports = [
-    { title: 'Grade report', text: 'Partial and final grades of every student in this subject.' },
-    { title: 'Attendance report', text: 'Attendance record per student and per session.' },
-    { title: 'Class summary', text: 'Class average, attendance rate, and students at risk.' },
-  ]
+const REPORTS = [
+  { id: 'grades', title: 'Grade report', text: 'Partial and final grades of every student in this subject.' },
+  { id: 'attendance', title: 'Attendance report', text: 'Attendance record per student and per session.' },
+  { id: 'summary', title: 'Class summary', text: 'Class average, attendance rate, and students at risk.' },
+]
 
+function ReportsTab({ course, roster }) {
   return (
     <>
       <div className="tp-sv-stats">
@@ -28,22 +29,18 @@ function ReportsTab({ course, roster }) {
       </div>
 
       <div className="tp-sv-reports">
-        {reports.map((r) => (
-          <div key={r.title} className="ui-card tp-sv-report">
+        {REPORTS.map((r) => (
+          <div key={r.id} className="ui-card tp-sv-report">
             <h3>{r.title}</h3>
             <p>{r.text}</p>
             <div className="tp-sv-report-actions">
-              <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled>
-                PDF
-              </button>
-              <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" disabled>
-                Excel
+              <button type="button" className="ui-btn ui-btn-sm tp-sv-blocked" disabled>
+                Export to Excel
               </button>
             </div>
           </div>
         ))}
       </div>
-      <p className="tp-sv-note tp-sv-note-gap">Report export is not connected yet.</p>
     </>
   )
 }
@@ -51,6 +48,12 @@ function ReportsTab({ course, roster }) {
 function SubjectView({ course, roster, tab, onTab, onRosterChange }) {
   const size = roster.length
   const students = [...roster].sort(byLastName)
+  // lets other tabs open the Gradebook on one student: go('gradebook', { enrollmentid, periodId })
+  const [focus, setFocus] = useState(null)
+  const go = (next, target = null) => {
+    setFocus(target)
+    onTab(next)
+  }
 
   return (
     <div className="tp-page">
@@ -62,11 +65,11 @@ function SubjectView({ course, roster, tab, onTab, onRosterChange }) {
         </p>
       </section>
 
-      {tab === 'dashboard' && <DashboardTab course={course} roster={students} onGo={onTab} />}
-      {tab === 'students' && <StudentsTab course={course} roster={students} onChanged={onRosterChange} />}
-      {tab === 'gradebook' && <GradeComputationTab course={course} roster={students} />}
+      {tab === 'dashboard' && <DashboardTab course={course} roster={students} onGo={go} />}
+      {tab === 'students' && <StudentsTab course={course} roster={students} onChanged={onRosterChange} onEditGrades={(r) => go('gradebook', { enrollmentid: r.enrollmentid })} />}
+      {tab === 'gradebook' && <GradeComputationTab course={course} roster={students} focus={focus} onFocusUsed={() => setFocus(null)} />}
       {tab === 'attendance' && <AttendanceTab course={course} roster={students} />}
-      {tab === 'quizzes' && <AssessmentsTab course={course} roster={students} />}
+      {tab === 'quizzes' && <AssessmentsTab course={course} roster={students} onGo={go} />}
       {tab === 'concerns' && <ConcernsTab course={course} />}
       {tab === 'reports' && <ReportsTab course={course} roster={students} />}
     </div>

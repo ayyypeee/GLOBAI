@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Confirm, Modal } from '../../../shared/ui'
+import { useEffect, useState } from 'react'
+import { gradebook } from '../../../api'
+import { Alert, Confirm, Modal } from '../../../shared/ui'
 import { lastFirst } from '../../../shared/format'
-import { fmt, pct } from '../../../shared/gradebook'
+import { defaultTarget, fmt, normalizeBook, pct, recordQuiz } from '../../../shared/gradebook'
 import {
   attemptScore,
   autoScore,
@@ -30,10 +31,29 @@ function Switch({ checked, onChange, title, text }) {
   )
 }
 
-function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
+function QuizResults({ quiz, roster, bank, update, onBack, onEdit, course, onGo }) {
+  const code = course.coursecode
+  const [gb, setGb] = useState(null) // the saved gradebook, to show what is already recorded
+  const [recording, setRecording] = useState('') // '' | 'all' | enrollment id
+  const [recordOpen, setRecordOpen] = useState(false)
+  const [pick, setPick] = useState('')
+  const [recordError, setRecordError] = useState('')
   const [reviewId, setReviewId] = useState(null)
   const [editingQ, setEditingQ] = useState(null)
   const [retake, setRetake] = useState(null)
+
+  useEffect(() => {
+    let off = false
+    gradebook
+      .get(code)
+      .then((d) => {
+        if (!off) setGb(normalizeBook(d))
+      })
+      .catch(() => {})
+    return () => {
+      off = true
+    }
+  }, [code])
 
   const total = quizTotal(quiz)
   const submitted = bank.attempts.filter((a) => a.quizId === quiz.id && a.status === 'submitted')
@@ -45,7 +65,7 @@ function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
   // every student of the class, plus anyone who has an attempt but is not on the class list
   const listedIds = new Set(roster.map(studentIdOf))
   const rows = [
-    ...roster.map((r) => ({ key: r.enrollmentid, studentId: studentIdOf(r), name: r.student.user.fullname, listed: true })),
+    ...roster.map((r) => ({ key: r.enrollmentid, enrollmentid: r.enrollmentid, studentId: studentIdOf(r), name: r.student.user.fullname, listed: true })),
     ...bank.attempts
       .filter((a) => a.quizId === quiz.id && !listedIds.has(a.studentId))
       .map((a) => ({ key: a.id, studentId: a.studentId, name: a.studentName || 'Unknown student', listed: false })),
@@ -69,6 +89,70 @@ function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
     patchAttempt(attempt.id, { overrides })
   }
 
+  // ---------- record scores into the gradebook ----------
+  const recordedItem = gb?.activities.find((a) => a.quizId === quiz.id)
+  const recordedScore = (r) => {
+    const v = recordedItem ? gb.scores[String(r.enrollmentid)]?.[recordedItem.id] : undefined
+    return typeof v === 'number' ? v : null
+  }
+  const canRecord = rows.filter((r) => r.enrollmentid && findAttempt(bank, quiz.id, r.studentId)?.status === 'submitted')
+
+  const targets = (gb?.config.periods || []).flatMap((p) =>
+    p.components.map((c) => ({ value: `${p.id}|${c.id}`, label: `${p.label} — ${c.label}` })),
+  )
+
+  const openRecord = () => {
+    const t = recordedItem
+      ? { componentId: recordedItem.component, periodId: gb.config.periods.find((p) => p.components.some((c) => c.id === recordedItem.component))?.id }
+      : gb && defaultTarget(gb.config, quiz.kind)
+    setPick(t ? `${t.periodId}|${t.componentId}` : '')
+    setRecordError('')
+    setRecordOpen(true)
+  }
+
+  // Saves the scores, then opens the Gradebook on the first student that was recorded.
+  const record = async (list, chosen) => {
+    setRecording(list.length === 1 ? String(list[0].enrollmentid) : 'all')
+    setRecordError('')
+    try {
+      // always start from the saved gradebook so nothing the teacher edited is overwritten
+      const fresh = normalizeBook(await gradebook.get(code))
+      const existing = fresh.activities.find((a) => a.quizId === quiz.id)
+      const where =
+        chosen || (existing ? { componentId: existing.component } : defaultTarget(fresh.config, quiz.kind))
+      if (!where) throw new Error('The gradebook has no components yet. Open Gradebook → Edit computation and add one.')
+
+      const scores = {}
+      list.forEach((r) => {
+        const attempt = findAttempt(bank, quiz.id, r.studentId)
+        if (r.enrollmentid && attempt?.status === 'submitted') scores[r.enrollmentid] = attemptScore(quiz, attempt)
+      })
+      if (!Object.keys(scores).length) throw new Error('There are no submitted scores to record yet.')
+
+      const { book } = recordQuiz(fresh, { quiz, max: total, componentId: where.componentId, scores })
+      await gradebook.save(code, book)
+      setGb(book)
+      setRecordOpen(false)
+
+      const periodId = book.config.periods.find((p) => p.components.some((c) => c.id === where.componentId))?.id
+      const first = list.find((r) => scores[r.enrollmentid] !== undefined)
+      if (onGo) onGo('gradebook', { enrollmentid: first.enrollmentid, periodId })
+    } catch (err) {
+      setRecordError(err.message || 'Could not record the scores.')
+    } finally {
+      setRecording('')
+    }
+  }
+
+  const recordPick = () => {
+    const [, componentId] = pick.split('|')
+    if (!componentId) {
+      setRecordError('Choose where to record this quiz.')
+      return
+    }
+    record(canRecord, { componentId })
+  }
+
   const confirmRetake = () => {
     update((b) => ({ ...b, attempts: b.attempts.filter((a) => a.id !== retake.id) }))
     setRetake(null)
@@ -84,13 +168,20 @@ function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
           </button>
           <h2>{quiz.title}</h2>
           <p>
-            {quiz.kind} · {quiz.questions.length} questions · {fmt(total)} points
+            {quiz.kind} · {quiz.questions.length} {quiz.questions.length === 1 ? 'question' : 'questions'} · {fmt(total)} {total === 1 ? 'point' : 'points'}
           </p>
         </div>
-        <button type="button" className="as-btn as-btn-ghost" onClick={onEdit}>
-          Edit questions
-        </button>
+        <div className="as-head-actions">
+          <button type="button" className="as-btn" disabled={canRecord.length === 0 || !gb} onClick={openRecord}>
+            Record to grades
+          </button>
+          <button type="button" className="as-btn as-btn-ghost" onClick={onEdit}>
+            Edit questions
+          </button>
+        </div>
       </div>
+
+      {recordError && !recordOpen && <Alert>{recordError}</Alert>}
 
       <div className="as-stats">
         <div className="as-stat-card">
@@ -175,9 +266,24 @@ function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
                       <td>{done ? new Date(attempt.submittedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</td>
                       <td className="as-right">
                         {done && (
-                          <button type="button" className="as-btn as-btn-sm" onClick={() => setReviewId(attempt.id)}>
-                            Review
-                          </button>
+                          <div className="as-row-actions">
+                            {recordedScore(r) !== null && (
+                              <span className={`as-pill ${recordedScore(r) === score ? 'as-pill-green' : 'as-pill-amber'}`}>
+                                {recordedScore(r) === score ? 'In gradebook' : 'Changed'}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              className="as-btn as-btn-sm"
+                              disabled={!r.enrollmentid || recording !== ''}
+                              onClick={() => record([r])}
+                            >
+                              {recording === String(r.enrollmentid) ? 'Recording...' : 'Record'}
+                            </button>
+                            <button type="button" className="as-btn as-btn-ghost as-btn-sm" onClick={() => setReviewId(attempt.id)}>
+                              Review
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -297,10 +403,25 @@ function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
             />
           </div>
 
+          {recordError && <Alert>{recordError}</Alert>}
           <div className="ui-actions">
             <button type="button" className="as-btn as-btn-danger" onClick={() => setRetake(review)}>
               Allow retake
             </button>
+            {reviewStudent && (
+              <button
+                type="button"
+                className="as-btn as-btn-ghost"
+                disabled={recording !== ''}
+                onClick={() => {
+                  setReviewId(null)
+                  setEditingQ(null)
+                  record([rows.find((r) => r.studentId === review.studentId)])
+                }}
+              >
+                Record to grades
+              </button>
+            )}
             <button
               type="button"
               className="as-btn"
@@ -310,6 +431,34 @@ function QuizResults({ quiz, roster, bank, update, onBack, onEdit }) {
               }}
             >
               Done
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {recordOpen && (
+        <Modal
+          title="Record to grades"
+          text={`Adds ${quiz.title || 'this quiz'} (${fmt(total)} pts) to the gradebook and fills in the score of ${canRecord.length} ${canRecord.length === 1 ? 'student' : 'students'}. ${recordedItem ? 'It was recorded before, so the scores will be updated, not duplicated.' : ''}`}
+          onClose={() => setRecordOpen(false)}
+        >
+          <label className="as-label" htmlFor="as-record-target">
+            Record it under
+          </label>
+          <select id="as-record-target" className="as-select" value={pick} onChange={(e) => setPick(e.target.value)}>
+            {targets.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          {recordError && <Alert>{recordError}</Alert>}
+          <div className="ui-actions">
+            <button type="button" className="as-btn as-btn-ghost" onClick={() => setRecordOpen(false)}>
+              Cancel
+            </button>
+            <button type="button" className="as-btn" disabled={recording !== '' || !pick} onClick={recordPick}>
+              {recording === 'all' ? 'Recording...' : 'Record and open grades'}
             </button>
           </div>
         </Modal>
