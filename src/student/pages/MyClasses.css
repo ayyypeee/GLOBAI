@@ -556,3 +556,81 @@
     transition: none !important;
   }
 }
+/* FORCE BIGGER SEGMENTED INDICATORS */
+.gb-comp .gb-pct {
+  display: flex !important;
+  align-items: center;
+  gap: 12px !important;
+  width: 38% !important;
+  min-width: 280px !important;
+}
+
+.gb-comp .gb-pct .gb-segments,
+.gb-comp .gb-assessment-row .gb-segments {
+  display: grid !important;
+  grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 200px !important;
+  max-width: none !important;
+  gap: 5px !important;
+}
+
+.gb-comp .gb-segment {
+  height: 12px !important;
+  min-width: 0;
+  border-radius: 3px;
+}
+
+/* New div-based layout */
+.gb-comp .gb-assessment-row {
+  display: grid !important;
+  grid-template-columns: minmax(140px, 1fr) minmax(260px, 2fr) 75px 100px !important;
+  gap: 15px !important;
+}
+
+/* Responsive */
+@media (max-width: 700px) {
+  .gb-comp .gb-pct {
+    min-width: 220px !important;
+  }
+
+  .gb-comp .gb-assessment-row {
+    grid-template-columns: minmax(110px, 1fr) minmax(180px, 1.5fr) 65px !important;
+  }
+
+  .gb-comp .gb-pct .gb-segments {
+    min-width: 150px !important;
+  }
+}
+
+/* Midterm and Final cards */
+.gb-period {
+  border: 1px solid #cbdcf5 !important;
+  box-shadow:
+    0 5px 14px rgba(37, 99, 235, 0.13),
+    0 2px 5px rgba(30, 64, 175, 0.08) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.gb-period:hover {
+  border-color: #93b4ec !important;
+  box-shadow:
+    0 8px 20px rgba(37, 99, 235, 0.19),
+    0 3px 7px rgba(30, 64, 175, 0.10) !important;
+}
+
+/* Individual assessment sections */
+.gb-comp {
+  border-color: #d7e4f7;
+  box-shadow: 0 3px 9px rgba(37, 99, 235, 0.09);
+}
+
+/* Summary cards and tables */
+.gb-metric,
+.gb-matrix-card,
+.gb-card {
+  box-shadow:
+    0 4px 12px rgba(37, 99, 235, 0.10),
+    0 1px 4px rgba(30, 64, 175, 0.06);
+}

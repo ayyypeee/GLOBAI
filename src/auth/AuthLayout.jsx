@@ -1,4 +1,3 @@
-
 const svgProps = {
   width: 18,
   height: 18,
@@ -65,42 +64,15 @@ export function CheckIcon() {
   )
 }
 
-function BookIcon() {
-  return (
-    <svg {...svgProps}>
-      <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" />
-      <path d="M4 19V5M9 8h6" />
-    </svg>
-  )
-}
-
-function CalendarIcon() {
-  return (
-    <svg {...svgProps}>
-      <rect x="3" y="5" width="18" height="16" rx="2" />
-      <path d="M8 3v4M16 3v4M3 10h18M9 15l2 2 4-4" />
-    </svg>
-  )
-}
-
-function QuizIcon() {
-  return (
-    <svg {...svgProps}>
-      <path d="M6 3h9l4 4v14H6z" />
-      <path d="M14 3v5h5M9 13h6M9 17h4" />
-    </svg>
-  )
-}
-
-// Uses the existing logo from public/LOGO.png
-export function BrandMark({ size = 44 }) {
+// Uses the existing logo from public/LOGO.png (also shared with Student/Teacher portals)
+export function BrandMark({ size = 40 }) {
   return (
     <span className="au-logo" style={{ width: size, height: size }}>
       <img
         src="/LOGO.png"
         alt="Academiko"
-        width={size * 0.62}
-        height={size * 0.62}
+        width={size * 0.64}
+        height={size * 0.64}
         style={{ objectFit: 'contain' }}
       />
     </span>
@@ -111,7 +83,7 @@ const DEFAULT_ROLES = ['Student', 'Teacher']
 
 function StudentIcon() {
   return (
-    <svg {...svgProps}>
+    <svg {...svgProps} width={16} height={16}>
       <path d="M22 10 12 5 2 10l10 5 10-5z" />
       <path d="M6 12v5c3 2 9 2 12 0v-5" />
     </svg>
@@ -120,22 +92,16 @@ function StudentIcon() {
 
 function TeacherIcon() {
   return (
-    <svg {...svgProps}>
+    <svg {...svgProps} width={16} height={16}>
       <rect x="3" y="4" width="18" height="12" rx="2" />
       <path d="M8 20h8M12 16v4" />
     </svg>
   )
 }
 
-const ROLE_INFO = {
-  Student: {
-    icon: <StudentIcon />,
-    text: 'View your grades, attendance, and quizzes.',
-  },
-  Teacher: {
-    icon: <TeacherIcon />,
-    text: 'Manage classes, grades, and attendance.',
-  },
+const ROLE_ICONS = {
+  Student: <StudentIcon />,
+  Teacher: <TeacherIcon />,
 }
 
 export function RoleToggle({ role, onChange, roles = DEFAULT_ROLES }) {
@@ -154,13 +120,8 @@ export function RoleToggle({ role, onChange, roles = DEFAULT_ROLES }) {
           className={role === item ? 'au-role active' : 'au-role'}
           onClick={() => onChange(item)}
         >
-          <span className="au-role-icon">{ROLE_INFO[item]?.icon}</span>
-          <strong>{item}</strong>
-          {ROLE_INFO[item] && (
-            <span className="au-role-text">
-              {ROLE_INFO[item].text}
-            </span>
-          )}
+          <span className="au-role-icon">{ROLE_ICONS[item]}</span>
+          <span>{item}</span>
         </button>
       ))}
     </div>
@@ -198,94 +159,111 @@ export function AuthField({
   )
 }
 
+const FEATURE_CARDS = [
+  {
+    title: 'Track grades with clarity',
+    desc: 'Partial grades and trends, updated in real time.',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <path d="M8 7h8M8 11h8M8 15h5" />
+      </svg>
+    ),
+  },
+  {
+    title: 'Stay on top of attendance',
+    desc: 'Presence, late records, and rates at a glance.',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
+    title: 'Never miss a quiz',
+    desc: 'Upcoming quizzes and reminders, organized.',
+    icon: (
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6M9 13h6M9 17h4" />
+      </svg>
+    ),
+  },
+]
+
 function AuthLayout({ children }) {
   return (
     <div className="auth-portal au-shell">
-      <aside className="au-left">
-        <div className="au-blob au-blob-1" />
-        <div className="au-blob au-blob-2" />
-        <div className="au-blob au-blob-3" />
-        <div className="au-grid-overlay" />
+      {/* Clean Minimalist White Backdrop with Royal Blue Corner Waves */}
+      <div className="au-backdrop" aria-hidden="true">
+        <svg className="au-wave au-wave-tr" viewBox="0 0 600 420" fill="none" preserveAspectRatio="none">
+          <path
+            d="M210 -20 C 310 130, 480 95, 620 270 L 620 -20 Z"
+            fill="url(#au-wave-grad-tr)"
+          />
+          <path
+            d="M150 -20 C 260 165, 450 120, 620 330"
+            stroke="#93c5fd"
+            strokeWidth="2"
+            fill="none"
+          />
+          <defs>
+            <linearGradient id="au-wave-grad-tr" x1="210" y1="0" x2="600" y2="270" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#1e3a8a" />
+              <stop offset="100%" stopColor="#2563eb" />
+            </linearGradient>
+          </defs>
+        </svg>
 
-        <div className="au-left-inner">
-          <div className="au-brand">
-            <BrandMark />
-            <span>Academiko</span>
-          </div>
+        <svg className="au-wave au-wave-bl" viewBox="0 0 600 420" fill="none" preserveAspectRatio="none">
+          <path
+            d="M-20 150 C 120 325, 290 290, 390 440 L -20 440 Z"
+            fill="url(#au-wave-grad-bl)"
+          />
+          <path
+            d="M-20 90 C 150 300, 340 255, 450 440"
+            stroke="#93c5fd"
+            strokeWidth="2"
+            fill="none"
+          />
+          <defs>
+            <linearGradient id="au-wave-grad-bl" x1="0" y1="150" x2="390" y2="420" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#1e3a8a" />
+              <stop offset="100%" stopColor="#2563eb" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
 
-          <div className="au-hero">
-            <h2 className="au-tagline">
-              Grades, attendance, and quizzes{' '}
-              <span className="au-grad-text">in one place</span>
-            </h2>
-
-            <ul className="au-features">
-              <li>
-                <span className="au-chip"><BookIcon /></span>
-                <div>
-                  <strong>Track grades with clarity</strong>
-                  <p>Partial grades and trends, updated in real time.</p>
-                </div>
-              </li>
-
-              <li>
-                <span className="au-chip"><CalendarIcon /></span>
-                <div>
-                  <strong>Stay on top of attendance</strong>
-                  <p>Presence, late records, and rates at a glance.</p>
-                </div>
-              </li>
-
-              <li>
-                <span className="au-chip"><QuizIcon /></span>
-                <div>
-                  <strong>Never miss a quiz</strong>
-                  <p>Upcoming quizzes and reminders, organized.</p>
-                </div>
-              </li>
-            </ul>
-
-            <div className="au-glass" aria-hidden="true">
-              <span className="au-glass-head">Get started in 3 steps</span>
-              <ol className="au-steps">
-                <li>
-                  <span className="au-step-num">1</span>
-                  <div>
-                    <strong>Create your account</strong>
-                    <p>Register with your name, username, and email.</p>
-                  </div>
-                </li>
-
-                <li>
-                  <span className="au-step-num">2</span>
-                  <div>
-                    <strong>Choose your role</strong>
-                    <p>Pick your role to open your portal.</p>
-                  </div>
-                </li>
-
-                <li>
-                  <span className="au-step-num">3</span>
-                  <div>
-                    <strong>Sign in and go</strong>
-                    <p>See your dashboard as soon as you log in.</p>
-                  </div>
-                </li>
-              </ol>
-            </div>
-          </div>
-
-          <p className="au-copy">© Academiko · GLOBAI</p>
-        </div>
-      </aside>
-
-      <main className="au-right">
-        <div className="au-mobile-brand">
+      {/* Top-Left Brand Header */}
+      <header className="au-topbar">
+        <div className="au-brand">
           <BrandMark size={36} />
           <span>Academiko</span>
         </div>
+      </header>
+
+      {/* Centered Clean White Auth Card */}
+      <main className="au-center">
         {children}
       </main>
+
+      {/* Bottom 3-Column Feature Strip */}
+      <section className="au-features" aria-label="Platform highlights">
+        {FEATURE_CARDS.map((item) => (
+          <div key={item.title} className="au-feat-card">
+            <span className="au-feat-icon">{item.icon}</span>
+            <div className="au-feat-copy">
+              <strong>{item.title}</strong>
+              <span>{item.desc}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Bottom-left copyright */}
+      <footer className="au-copy">© Academiko · GLOBAI</footer>
     </div>
   )
 }
