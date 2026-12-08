@@ -90,7 +90,7 @@ public class QuizBankService {
         // submissions of deleted quizzes are removed too
         Set<String> ids = new HashSet<>();
         for (JsonNode q : list) {
-            String id = q.path("id").textValue();
+            String id = q.path("id").asString();
             if (id != null) {
                 ids.add(id);
             }
@@ -109,9 +109,9 @@ public class QuizBankService {
         if (body == null || !body.isObject() || body.toString().length() > MAX_ATTEMPT_SIZE) {
             throw ApiError.badRequest("Send a valid attempt.");
         }
-        String id = body.path("id").textValue();
-        String quizId = body.path("quizId").textValue();
-        String studentId = body.path("studentId").textValue();
+        String id = body.path("id").asString();
+        String quizId = body.path("quizId").asString();
+        String studentId = body.path("studentId").asString();
         if (id == null || id.isBlank() || id.length() > 64 || quizId == null || studentId == null) {
             throw ApiError.badRequest("The attempt is missing its ids.");
         }
@@ -147,7 +147,7 @@ public class QuizBankService {
         ObjectNode out = mapper.createObjectNode();
         ArrayNode quizzes = out.putArray("quizzes");
         for (JsonNode q : quizzesOf(code)) {
-            if ("published".equals(q.path("status").textValue())) {
+            if ("published".equals(q.path("status").asString())) {
                 quizzes.add(q);
             }
         }
@@ -166,15 +166,15 @@ public class QuizBankService {
         if (body == null || !body.isObject() || body.toString().length() > MAX_ATTEMPT_SIZE) {
             throw ApiError.badRequest("Send a valid attempt.");
         }
-        String id = body.path("id").textValue();
-        String quizId = body.path("quizId").textValue();
+        String id = body.path("id").asString();
+        String quizId = body.path("quizId").asString();
         if (id == null || id.isBlank() || id.length() > 64 || quizId == null) {
             throw ApiError.badRequest("The attempt is missing its ids.");
         }
 
         boolean available = false;
         for (JsonNode q : quizzesOf(code)) {
-            if (quizId.equals(q.path("id").textValue()) && "published".equals(q.path("status").textValue())) {
+            if (quizId.equals(q.path("id").asString()) && "published".equals(q.path("status").asString())) {
                 available = true;
             }
         }
@@ -192,7 +192,7 @@ public class QuizBankService {
                 throw ApiError.badRequest("This attempt is not yours.");
             }
             existing = (ObjectNode) parse(entity.getData());
-            if ("submitted".equals(existing.path("status").textValue())) {
+            if ("submitted".equals(existing.path("status").asString())) {
                 throw ApiError.badRequest("You already submitted this quiz.");
             }
         } else {
@@ -212,13 +212,13 @@ public class QuizBankService {
         if (startedAt > now) {
             startedAt = now;
         }
-        boolean submit = "submitted".equals(body.path("status").textValue());
+        boolean submit = "submitted".equals(body.path("status").asString());
 
         ObjectNode out = mapper.createObjectNode();
         out.put("id", id);
         out.put("quizId", quizId);
         out.put("studentId", sid);
-        out.put("studentName", body.path("studentName").textValue());
+        out.put("studentName", body.path("studentName").asString());
         out.put("startedAt", startedAt);
         out.put("status", submit ? "submitted" : "in_progress");
         if (submit) {
